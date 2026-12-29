@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+.env*
+.vercel
+*.log
+# Working files the site doesn't use: Blender scenes and simulation caches (800 MB),
+# and the untouched downloads the camera in public/ was made from
+blender
+assets-src
