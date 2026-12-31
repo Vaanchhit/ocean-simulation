@@ -4,7 +4,7 @@
 // Images / posters: put files in public/work/ and reference them as
 // "/work/your-file.jpg". Leave `image` empty to show a placeholder frame.
 export const content = {
-  name: 'Vaanchhit Agarwal',
+  name: 'Tejasav Jain',
   roles: ['Photographer', 'Filmmaker', 'Visual Editor'],
   tagline: 'Images and films with depth. Scroll, and sink into the work.',
 
@@ -58,11 +58,12 @@ export const content = {
       'A short paragraph about you goes here: where you are based, what you like to shoot, and who you have worked with.',
       'A second line for how you work, or what you are looking for next.',
     ],
-    email: 'hello@yourdomain.com',
-    socials: [
-      { label: 'Instagram', url: '#' },
-      { label: 'Vimeo', url: '#' },
-      { label: 'YouTube', url: '#' },
+    // PLACEHOLDERS: put the real handle, address and number here. In a phone
+    // link use only the digits, with the country code.
+    contact: [
+      { label: 'Instagram', text: '@yourhandle', url: 'https://www.instagram.com/' },
+      { label: 'Gmail', text: 'yourname@gmail.com', url: 'mailto:yourname@gmail.com' },
+      { label: 'Phone', text: '+91 00000 00000', url: 'tel:+910000000000' },
     ],
   },
 };

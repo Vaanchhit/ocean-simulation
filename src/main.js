@@ -22,7 +22,7 @@ const frame = (image, alt, label, i = 0) =>
 // Every still is a negative printed whole: the black edge of the film shows,
 // with its maker's marks and frame number, cut a little unevenly by hand.
 const rebate = (n) =>
-  `<span class="rebate" aria-hidden="true"><i>VAANCHHIT  5063</i><i>${n}</i><i>▸ ${n}A</i></span>`;
+  `<span class="rebate" aria-hidden="true"><i>TEJASAV  5063</i><i>${n}</i><i>▸ ${n}A</i></span>`;
 // The mark a photographer makes on a contact sheet: this one.
 const pencil = `<svg class="pencil" viewBox="0 0 200 140" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M31 22C73 4 150 3 181 31c25 24 13 74-29 92-46 19-116 15-139-14C-8 80 5 38 49 17c17-8 42-11 60-9"/></svg>`;
 const defs = `<svg class="defs" width="0" height="0" aria-hidden="true">
@@ -158,10 +158,9 @@ function render() {
         <div class="aboutrow">
           <div class="bio reveal">${c.about.bio.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
           <div class="contact reveal">
-            <a class="email" href="mailto:${esc(c.about.email)}">${esc(c.about.email)}</a>
-            <div class="socials">
-              ${c.about.socials.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('')}
-            </div>
+            <ul class="reach">
+              ${c.about.contact.map(({ label, text, url }) => `<li><span>${esc(label)}</span><a href="${esc(url)}"${/^https?:/.test(url) ? ' target="_blank" rel="noopener"' : ''}>${esc(text)}</a></li>`).join('')}
+            </ul>
           </div>
         </div>
         <footer>
@@ -240,7 +239,7 @@ onScroll();
 // ---------- the drop ----------
 
 const loader = $('loader');
-const DROP_HOLDS = 5200; // ms the page stays put, so the splash is seen before the scroll takes over
+const DROP_HOLDS = 6200; // ms the page stays put, so the splash is seen before the scroll takes over
 let dived = false;
 let diveAt = 0;
 

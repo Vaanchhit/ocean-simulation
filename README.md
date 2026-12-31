@@ -1,4 +1,4 @@
-# Vaanchhit Agarwal — portfolio
+# Tejasav Jain — portfolio
 
 An ocean you fall into. Scrolling is sinking: the surface at dawn, then the
 sunlight, twilight and midnight zones, down to the seabed. Built with Vite and
@@ -22,7 +22,8 @@ npm run build    # static site in dist/
 - **The camera:** where it hangs at each depth is `POSES` in `src/ocean/prop.js` (`narrow`
   is for phones and tablets). Its splash is a fluid
   simulation filmed along the drop (`public/splash.bin`, played by `plate.js`);
-  `splash.js` is a simpler live spray, used only if that file cannot load. The model is "Camera 01" by
+  `splash.js` adds the drops that reach the lens and the far mist, and stands in with a simpler
+  splash if that file cannot load. The model is "Camera 01" by
   Rajil Jose Macatangay, Poly Haven, CC0, with the engraved names changed.
 - **The opening:** the lens blades are drawn in `src/ocean/iris.js`; the timing (go in,
   snap shut, open on the sea) is `SHUTTER` in `src/ocean/scene.js`.
@@ -73,7 +74,7 @@ anything rendered. If you film it, the site cuts to your clip on impact.
 2. Leave every setting as it is (`vercel.json` holds them) and press **Deploy**.
    There are no environment variables. Every push to `main` then updates the site.
 
-Before sharing the link, replace the placeholder photos, films, bio, email and social
+Before sharing the link, replace the placeholder photos, films, bio, Instagram, Gmail and phone
 links in `src/content.js`.
 
 The Blender scenes and the camera's original download are kept out of the repository;

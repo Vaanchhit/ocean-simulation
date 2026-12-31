@@ -26,7 +26,7 @@ export function createSplash() {
         attribute vec4 aS, aV;
         uniform float uTime;
         varying vec2 vP;
-        varying float vA, vMist;
+        varying float vA, vMist, vSoft;
         void main() {
           float t = uTime - aS.w;
           float r = abs(aV.w);
@@ -42,24 +42,29 @@ export function createSplash() {
           vec3 vv = mat3(viewMatrix) * vel;
           float d = max(-mv.z, 0.05);
           float size = max(r * mix(1.0, 1.0 + t * 5.0, vMist), d * 0.0008);
+          // the lens is focused on the hole: a drop close to it opens into a soft disc
+          float coc = (1.0 - vMist) * 0.006 * clamp(1.0 - d / 2.2, 0.0, 1.0);
+          vSoft = coc / (coc + size);
+          size += coc;
           vec2 dir = length(vv.xy) > 0.01 ? normalize(vv.xy) : vec2(0.0, 1.0);
           float len = size + (1.0 - vMist) * length(vv.xy) * 0.0032; // shot slowed down, so a fast shutter
           mv.xy += dir * position.y * 2.0 * len + vec2(dir.y, -dir.x) * position.x * 2.0 * size;
           vP = position.xy * 2.0;
-          vA = mix(clamp(size / len * 2.2, 0.45, 1.0), 0.05, vMist) * mix(smoothstep(-0.02, 0.16, c.y - aS.y), 1.0, vMist * 0.5) * (1.0 - smoothstep(1.2, 2.2, t)) * smoothstep(0.12, 0.6, d);
+          vA = mix(clamp(size / len * 2.2, 0.45, 1.0), 0.05, vMist) * mix(smoothstep(-0.02, 0.16, c.y - aS.y), 1.0, vMist * 0.5) * (1.0 - smoothstep(1.2, 2.2, t)) * smoothstep(0.12, 0.4, d) * mix(1.0, 0.26, vSoft);
           gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform vec3 uLit, uDark;
         varying vec2 vP;
-        varying float vA, vMist;
+        varying float vA, vMist, vSoft;
         void main() {
           float d = length(vP);
-          float a = mix(smoothstep(1.0, 0.7, d), exp(-d * d * 3.5) * smoothstep(1.0, 0.7, d), vMist) * vA;
+          float a = mix(smoothstep(1.0, mix(0.7, 0.35, vSoft), d), exp(-d * d * 3.5) * smoothstep(1.0, 0.7, d), vMist) * vA;
           if (a < 0.003) discard;
           // a drop shows the sky upside down: bright low, dark high, with a glint
-          vec3 c = mix(uLit, uDark, smoothstep(-0.7, 0.45, vP.y) * (1.0 - vMist) * 0.85);
+          vec3 c = mix(uLit, uDark, smoothstep(-0.7, 0.45, vP.y) * (1.0 - vMist) * 0.85 * (1.0 - 0.75 * vSoft));
+          c *= mix(vec3(1.0), vec3(0.86, 1.0, 1.1), (1.0 - vMist) * vSoft); // clear water, not a solid
           c += uLit * 1.8 * smoothstep(0.35, 0.0, length(vP - vec2(-0.3, 0.3))) * (1.0 - vMist);
           gl_FragColor = vec4(c, a);
         }
@@ -84,6 +89,34 @@ export function createSplash() {
     uniforms,
     get active() {
       return uniforms.uTime.value < until;
+    },
+    // What the footage cannot give: the few drops that come all the way to the
+    // lens, and the mist left hanging behind. Each arc is worked out so that it
+    // truly leaves the hole and meets us on our way down.
+    around(c, t, lensAt, count) {
+      const drag = 0.5; // as in the shader
+      for (let i = 0; i < count; i++) {
+        const meet = rnd(0.3, 0.6);
+        const born = rnd(0, 0.05);
+        const fly = meet - born;
+        const p = lensAt(meet);
+        const away = rnd(0.35, 2.6);
+        const k = (1 - Math.exp(-drag * fly)) / drag;
+        const wide = away * 0.8;
+        put(c.x, c.y, c.z, t + born,
+          (p.x + rnd(-wide, wide) - c.x) / k,
+          (p.y + rnd(-wide, wide) * 0.6 - c.y + (9.8 * (fly - k)) / drag) / k,
+          (p.z - away - c.z) / k,
+          0.001 + 0.0034 * Math.random() ** 3);
+      }
+      for (let i = 0; i < count * 0.25; i++) {
+        const a = Math.random() * 6.283;
+        const o = rnd(2, 6.5);
+        put(c.x, c.y + 0.1, c.z - 0.2, t + rnd(0.02, 0.2), Math.cos(a) * o, rnd(1.5, 6.5), -Math.abs(Math.sin(a)) * o - 0.5, -rnd(0.08, 0.2));
+      }
+      mesh.renderOrder = 8; // in front of the footage
+      aS.needsUpdate = aV.needsUpdate = true;
+      until = t + 2.8;
     },
     // power 1 = a small heavy thing dropped from a height
     emit(c, t, power = 1, count = 1, fine = false) {

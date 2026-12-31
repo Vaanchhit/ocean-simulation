@@ -61,7 +61,7 @@ h1 {
   margin: calc(var(--pad) * -1);
   padding: var(--pad);
   font-size: clamp(60px, 14.6vw, 236px);
-  line-height: 0.89;
+  line-height: 0.98; /* the tail of the j must clear the dot of the i below it */
   /* sunlight above the waterline, sea light below it */
   background: linear-gradient(#cfc8c4 calc(var(--wl, 999px) - 0.05em), #4f8c9c calc(var(--wl, 999px) + 0.16em), #2f7f96 calc(var(--wl, 999px) + 0.9em));
   -webkit-background-clip: text;
@@ -225,7 +225,7 @@ figcaption small {
   padding: 6px 0 9px;
 }
 .top nav a.on,
-.email,
+.reach a,
 .loader-actions button:first-child {
   background: var(--stroke) 0 100% / 100% 7px no-repeat;
 }
@@ -233,15 +233,19 @@ figcaption small {
   text-decoration: none;
   padding-bottom: 12px;
 }
-.email {
-  border: 0;
-  padding-bottom: 12px;
-  letter-spacing: -0.03em;
+.reach span {
+  font-family: var(--hand);
+  font-style: italic;
+  font-size: 21px;
+}
+.reach a {
+  padding-bottom: 9px;
+  letter-spacing: -0.02em;
   background-size: 0 9px;
   transition: background-size 0.6s cubic-bezier(0.5, 0, 0.2, 1);
 }
-.email:hover,
-.email:focus-visible {
+.reach a:hover,
+.reach a:focus-visible {
   background-size: 100% 9px;
 }
 
@@ -306,7 +310,7 @@ footer {
     clip-path: none;
     transition: none;
   }
-  .email {
+  .reach a {
     transition: none;
   }
 }

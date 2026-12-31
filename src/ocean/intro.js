@@ -4,14 +4,14 @@
 const G = 9.81;
 
 export const DROP = {
-  hold: 0.34, // seconds the camera falls alone before you go after it
-  slow: 0.17, // how slowly time runs while the splash opens (1 = real time)
+  hold: 0.6, // seconds the camera falls alone before you go after it
+  slow: 0.24, // how slowly time runs while the splash opens (1 = real time)
   height: 14, // metres above the sea where the fall begins
   plunge: 3.2, // how deep the impact carries you before the water stops you
   hang: 0.5, // seconds you hang at the bottom of the plunge before rising
   floatUp: 2.8, // seconds buoyancy takes to bring you back to the surface
   pitchStart: -8, // where the camera looks while you wait at the top (degrees, - = down)
-  pitchFall: -30, // following the camera down
+  pitchFall: -46, // following the camera down
   pitchImpact: -7, // eyes on the splash as we go in after it
   pitchUnder: 30, // tipped back toward the light after the hit
 };
@@ -30,7 +30,7 @@ export function dropPose(time, hero) {
     const look = smooth(clamp01(time / (DROP.hold + tf * 0.55))); // eyes follow the camera down first
     return {
       camY: DROP.height - 0.5 * G * t * t,
-      pitch: DROP.pitchStart + (DROP.pitchFall - DROP.pitchStart) * look + (DROP.pitchImpact - DROP.pitchFall) * smooth(clamp01((t - tf + DROP.hold) / DROP.hold)),
+      pitch: DROP.pitchStart + (DROP.pitchFall - DROP.pitchStart) * look + (DROP.pitchImpact - DROP.pitchFall) * smooth(clamp01((t - tf + DROP.hold) / DROP.hold) ** 1.45),
       roll: 0,
       aerated: 0,
       speed: G * t,

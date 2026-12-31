@@ -771,32 +771,29 @@ figcaption small {
   text-shadow: 0 0 10px rgba(10, 8, 4, 0.85), 0 0 26px rgba(10, 8, 4, 0.6);
 }
 
-.email {
-  display: inline-block;
+.reach {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+
+.reach li {
+  display: grid;
+  grid-template-columns: 6.4em 1fr;
+  align-items: baseline;
+  text-shadow: 0 0 12px rgba(10, 8, 4, 0.85), 0 0 30px rgba(10, 8, 4, 0.6);
+}
+
+.reach a {
+  justify-self: start;
   font-family: var(--serif);
-  font-size: clamp(28px, 3.6vw, 56px);
-  line-height: 1.1;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 6px;
-  transition: border-color 0.3s;
+  font-size: clamp(23px, 2.35vw, 37px);
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.email:hover {
-  border-color: var(--ink);
-}
-
-.socials {
-  margin-top: 22px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 22px;
-  font-size: 16px;
-  color: var(--ink);
-  text-shadow: 0 0 10px rgba(10, 8, 4, 0.9);
-}
-
-.socials a:hover,
 footer a:hover {
   color: var(--ink);
 }
@@ -1416,8 +1413,6 @@ body:not(.dropping):not(.loading) #surface {
 /* a soft pool of shade behind words that sit on bright water */
 #app section:not(#surface) .eyebrow,
 #app section:not(#surface) h2,
-#about .email,
-#about .socials a,
 #app section:not(#surface) .note,
 #app section:not(#surface) .lede {
   text-shadow: 0 0 12px rgba(4, 22, 32, 0.8), 0 0 34px rgba(4, 22, 32, 0.6);

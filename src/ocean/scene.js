@@ -328,20 +328,50 @@ const COMPOSITE = /* glsl */ `
       }
     }
     // The hit: for a moment there is more air than water in front of the lens.
-    // Billows of fine bubbles, boiling upward, tear open and let the light in.
+    // It is bubbles all the way back: a milk of the finest far off, then smaller
+    // and larger ones in front of each other. The nearest race past; the far ones
+    // hang. The far milk clears first, so that depth opens up as the air leaves.
     if (uAir > 0.004) {
-      vec2 q = vec2(uv.x * uAspect, uv.y) * 2.4;
+      vec2 q = vec2(uv.x * uAspect, uv.y);
       float t = uTime;
-      vec2 w = vec2(vn(q * 1.1 + vec2(3.0, -t * 1.5)), vn(q * 1.3 + vec2(-t * 0.4, 9.0 - t * 1.2)));
-      vec2 r = q + 0.42 * (w - 0.5) - vec2(0.0, t * 1.1); // bent gently: any more and it folds into bars
-      vec2 fz = (q + 0.2 * (w - 0.5) - vec2(0.0, t * 1.1)) * 0.27;
+      vec2 w = vec2(vn(q * 2.6 + vec2(3.0, -t * 1.1)), vn(q * 3.1 + vec2(-t * 0.3, 9.0 - t * 0.9))) - 0.5;
+      vec2 r = q * 2.4 + 0.5 * w - vec2(0.0, t * 0.7);
       float b = 0.0, amp = 0.5;
-      for (int i = 0; i < 6; i++) { b += amp * vn(r); r = mat2(1.6, 1.2, -1.2, 1.6) * r + 3.7; amp *= 0.52; }
-      float fizz = 0.35 + 0.5 * vn(fz * 58.0 + w * 3.0) + 0.5 * vn(fz * 137.0); // bubbles too small to make out one by one
-      float cover = smoothstep(1.02 - uAir * 1.15, 1.32 - uAir * 0.95, b + 0.12 * (fizz - 0.8) + 0.18 * uv.y);
-      float relief = 0.4 + 1.0 * smoothstep(0.25, 0.85, b) + 0.3 * (fizz - 0.8);
-      cover *= smoothstep(0.1, 0.48, uAir); // the last of it thins to nothing rather than breaking into scraps
-      col = mix(col, uAirColor * relief * (0.55 + 0.75 * uv.y), cover * 0.96);
+      for (int i = 0; i < 5; i++) { b += amp * vn(r); r = mat2(1.6, 1.2, -1.2, 1.6) * r + 3.7; amp *= 0.52; }
+      float lit = 0.5 + 0.8 * uv.y;
+      float milk = smoothstep(0.95 - uAir * 1.05, 1.4 - uAir * 1.0, b + 0.2 * uv.y) * smoothstep(0.25, 0.7, uAir);
+      float curl = smoothstep(0.25, 0.8, b) * (0.7 + 0.6 * vn(q * 9.0 + w * 4.0 - vec2(0.0, t * 1.4)));
+      col = mix(col, uAirColor * lit * (0.5 + 0.85 * curl), milk * 0.92);
+      for (int i = 0; i < 6; i++) {
+        float k = float(i) / 5.0; // 0 far, 1 at the glass
+        float scale = mix(74.0, 5.0, pow(k, 0.55));
+        float fill = mix(0.95, 0.3, k) * smoothstep(mix(0.34, 0.02, k), mix(1.0, 0.7, k), uAir + 1.5 * (vn(q * 1.7 + w + float(i) * 3.1 - vec2(0.0, t * 0.5)) - 0.55)); // it comes in clouds, not evenly
+        vec2 g = (q + w * mix(0.05, 0.12, k)) * scale;
+        g.y -= t * mix(0.16, 0.6, k) * scale; // the same rise looks faster from close by
+        g.x += float(i) * 17.3;
+        vec2 cell = floor(g);
+        for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+          vec2 c = cell + vec2(float(x), float(y)) - step(fract(g), vec2(0.5));
+          float h = hash(c + float(i) * 31.0);
+          if (h > fill) continue;
+          float h2 = hash(c * 1.7 + 5.0), h3 = hash(c * 2.3 + 11.0);
+          float rad = 0.1 + 0.34 * h2 * h2;
+          vec2 d = (g - c - 0.5 - 0.98 * (vec2(hash(c * 3.1 + 2.0), h3) - 0.5)) / rad;
+          d.y *= 1.0 + 0.35 * h2; // large ones are flattened by their own rise
+          d *= 1.0 + 0.07 * sin(atan(d.y, d.x) * 3.0 + t * 9.0 + h * 40.0);
+          float l = length(d);
+          float soft = mix(0.3, 0.1, k) + 0.35 * smoothstep(0.75, 1.0, k); // the closest are out of focus
+          float in_ = 1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.3, l);
+          if (in_ <= 0.0) continue;
+          // a bubble is a mirror: bright above, dark where it shows the deep, clear in the middle
+          float rim = smoothstep(0.45, 0.95, l);
+          float top = 0.5 + 0.5 * d.y / max(l, 0.001);
+          float glint = smoothstep(0.4, 0.0, length(d - vec2(-0.32, 0.42)));
+          vec3 shine = uAirColor * lit * (0.42 + 0.95 * rim * top + 1.4 * glint);
+          float body = in_ * mix(0.72, 0.3 + 0.6 * rim + glint, smoothstep(0.1, 0.5, k)) * mix(1.0, 0.7, k);
+          col = mix(col, shine, clamp(body, 0.0, 1.0));
+        }
+      }
     }
     gl_FragColor = vec4(col, 1.0);
   }
@@ -839,10 +869,14 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
           keyA.y = spectrum.height(keyA.x, keyA.z, time);
           hitAt.copy(keyA);
           if (!plate.ready) splash.emit(keyA, time, 1.5, 3); // only when the footage could not be had
+          else {
+            const from = drop.t;
+            splash.around(keyA, time, (s) => ({ x: camera.position.x, y: dropPose(from + s, KEYS[0]).camY, z: camera.position.z }), window.innerWidth < 700 ? 60 : 130);
+          }
           plate.play(time);
-          ripples.push(keyA.x, keyA.z, 0.75, -0.42);
-          foam = 0.9;
-          foamR = 0.9;
+          ripples.push(keyA.x, keyA.z, 0.6, -0.05); // the plate carries the real hole and jet; the sea only takes the ring
+          foam = 0.68;
+          foamR = 0.8;
           foamCenter.set(keyA.x, keyA.z);
           emit('splash');
         }
@@ -1265,7 +1299,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     cu.uDrops.value = view.mode === 'under' ? 0 : drops;
     cu.uStorm.value = st;
     cu.uAir.value = aerated;
-    cu.uAirColor.value.setRGB(uwUp[0] * 1.5 + 0.42, uwUp[1] * 1.2 + 0.42, uwUp[2] * 1.1 + 0.44).multiplyScalar(1 - 0.35 * st);
+    cu.uAirColor.value.setRGB(uwUp[0] * 1.5 + 0.4, uwUp[1] * 1.2 + 0.47, uwUp[2] * 1.1 + 0.51).multiplyScalar(1 - 0.35 * st);
     cu.uLens.value.set(camera.position.x, camZ - 0.35);
     cu.tMid.value = spectrum.uniforms.uDisp.value[1];
     cu.tFine.value = spectrum.uniforms.uDisp.value[2];

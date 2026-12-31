@@ -1,15 +1,14 @@
-// The splash itself: a fluid simulation (blender/splash.py), filmed along the
+// The splash itself: a fluid simulation (blender/impact.py), filmed along the
 // same path our camera takes, and laid into the picture where the camera went
 // in. One file holds all the frames, decoded together while the loader is up.
 import * as THREE from 'three';
 
 const FOV = 46; // how the plate was filmed
 const ASPECT = 16 / 9;
-const STEP = 0.319 / 47; // seconds of the drop per frame
 
 export function createPlate(url) {
   const frames = [];
-  const u = { tPlate: { value: null }, uGain: { value: 1.9 }, uHit: { value: new THREE.Vector2(0.5, 0.5) }, uSun: { value: new THREE.Vector2(0.6, 0.2) } };
+  const u = { tPlate: { value: null }, uGain: { value: 1.9 }, uSun: { value: new THREE.Vector2(0.6, 0.2) } };
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
@@ -18,27 +17,22 @@ export function createPlate(url) {
       fragmentShader: /* glsl */ `
         uniform sampler2D tPlate;
         uniform float uGain;
-        uniform vec2 uHit; // where it went in, in the frame
         uniform vec2 uSun; // where the sun stands behind the splash
         varying vec2 vUv;
-        float grain(vec2 p) {
-          vec2 i = floor(p), f = fract(p);
-          f *= f * (3.0 - 2.0 * f);
-          vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.5453);
-          return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
-        }
         void main() {
           vec4 c = texture2D(tPlate, vUv);
           float a = c.a * smoothstep(0.0, 0.04, min(vUv.x, 1.0 - vUv.x)); // no hard edge where water leaves the frame
-          // where it meets the sea it frays into the foam, rather than ending in a line
-          float below = 0.0;
-          for (int i = 1; i <= 5; i++) below += texture2D(tPlate, vUv + vec2(0.0, 0.009 * float(i))).a / 5.0;
-          float low = smoothstep(uHit.y - 0.16, uHit.y - 0.04, vUv.y);
-          float fray = 0.6 * grain(vUv * vec2(90.0, 50.0)) + 0.4 * grain(vUv * vec2(320.0, 180.0));
-          a *= mix(1.0, smoothstep(fray * 0.9, fray * 0.9 + 0.25, below + 0.12), low);
-          a *= smoothstep(0.0, 0.12, max(c.r, max(c.g, c.b))); // the odd black speck from the render
           vec3 l = pow(c.rgb, vec3(2.2));
-          l *= mix(vec3(0.7, 0.92, 1.08), vec3(1.0), smoothstep(0.02, 0.4, dot(l, vec3(0.33)))); // the shaded side of white water is lit by the sea, not the sun
+          l *= mix(vec3(0.72, 1.0, 1.06), vec3(1.0), smoothstep(0.02, 0.4, dot(l, vec3(0.33)))); // the shaded side of white water is lit by the sea, not the sun
+          // Away from the sun, white water takes the colour of the sky; and where a
+          // sheet is in shade it is clear, so what shows is the sea behind it.
+          vec2 away = (vUv - uSun) * vec2(1.78, 1.0);
+          float far = smoothstep(0.05, 0.6, length(away));
+          float lum = dot(l, vec3(0.3, 0.55, 0.15));
+          l = mix(l, lum * vec3(0.84, 1.0, 1.16), 0.85 * far);
+          float shade = 1.0 - smoothstep(0.02, 0.3, lum);
+          l = mix(l, lum * vec3(0.3, 0.95, 1.5) + vec3(0.0, 0.012, 0.026), shade * 0.85);
+          a *= 1.0 - 0.5 * shade;
           // The sun is behind it: thin spray lets the light through and glows, the
           // heart of it is too thick and stays in shade.
           float thick = 0.0;
@@ -47,8 +41,8 @@ export function createPlate(url) {
             thick += texture2D(tPlate, vUv + vec2(cos(t), sin(t) * 1.78) * (0.004 + 0.0022 * float(i))).a / 8.0;
           }
           vec2 d = (vUv - uSun) * vec2(1.78, 1.0);
-          l *= mix(1.12, 0.66, thick * thick);
-          l += vec3(1.0, 0.56, 0.27) * (1.0 - thick) * (0.1 + 0.95 * exp(-dot(d, d) * 5.0)) * (0.3 + dot(l, vec3(0.33)));
+          l *= mix(1.08, 0.82, thick * thick);
+          l += vec3(1.0, 0.56, 0.27) * (1.0 - thick) * (0.04 + 0.7 * exp(-dot(d, d) * 5.0)) * (0.12 + dot(l, vec3(0.33)));
           gl_FragColor = vec4(l * (1.0 + 0.9 * l) * uGain * a, a); // give the highlights back the range the file lost
         }
       `,
@@ -65,7 +59,9 @@ export function createPlate(url) {
   let tex = null;
   let at = -1;
   let start = -1;
+  let elapsed = 0;
   let path = null;
+  let fps = 120; // the same clock the water was simulated on
   const ndc = new THREE.Vector3();
   const local = new THREE.Vector3();
 
@@ -81,6 +77,7 @@ export function createPlate(url) {
         const buf = await r.arrayBuffer();
         const head = new DataView(buf).getUint32(0, true);
         const info = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, head)));
+        fps = info.fps ?? fps;
         path = info.path; // where the splash sat in each filmed frame, -1..1
         let o = 4 + head;
         blobs = info.sizes.map((n) => new Blob([new Uint8Array(buf, (o += n) - n, n)], { type: 'image/webp' }));
@@ -105,6 +102,9 @@ export function createPlate(url) {
     get ready() {
       return frames.length > 0;
     },
+    get elapsed() {
+      return elapsed;
+    },
     get playing() {
       return start >= 0 && frames.length > 0;
     },
@@ -123,7 +123,8 @@ export function createPlate(url) {
     // hit: where the camera went in, in the world
     update(time, camera, hit, sunDir, dim = 1) {
       if (start < 0 || !frames.length) return;
-      const i = Math.min(frames.length - 1, Math.max(0, Math.floor((time - start) / STEP)));
+      elapsed = time - start;
+      const i = Math.min(frames.length - 1, Math.max(0, Math.floor((time - start) * fps)));
       if (i !== at) {
         at = i;
         if (!tex) {
@@ -143,7 +144,6 @@ export function createPlate(url) {
       const h = Math.tan((FOV * Math.PI) / 360) * d;
       ndc.copy(hit).project(camera);
       const [px, py] = path[i];
-      u.uHit.value.set(0.5 + px / 2, 0.5 - py / 2);
       const k = Math.tan((camera.fov * Math.PI) / 360) * d;
       local.set(ndc.x * k * camera.aspect - px * h * ASPECT, ndc.y * k - py * h, -d);
       ndc.copy(sunDir).multiplyScalar(500).add(camera.position).project(camera);
