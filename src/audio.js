@@ -124,6 +124,15 @@ export function createAudio() {
       noiseShot(t, 1.1, 5000, 220, 0.9);
       thump(t, 80, 34, 0.45, 0.8);
     },
+    // a leaf shutter: the blades snap shut, a breath, and they spring back
+    shutter() {
+      if (!on) return;
+      const t = now();
+      noiseShot(t, 0.03, 7000, 2600, 0.5);
+      thump(t, 320, 150, 0.03, 0.35);
+      noiseShot(t + 0.15, 0.045, 5600, 1800, 0.4);
+      thump(t + 0.15, 240, 110, 0.04, 0.3);
+    },
     // something small and heavy goes in, a moment before you do
     plop() {
       if (!on) return;

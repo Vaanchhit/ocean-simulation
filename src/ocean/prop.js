@@ -10,15 +10,16 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { UNDERWATER_GLSL } from './water.js';
+import { createIris } from './iris.js';
 
 const rad = THREE.MathUtils.degToRad;
 
 // Where it sits in the picture. x, y: -1..1 across and up the screen; dist: metres
 // from the lens; rot: degrees (pitch, yaw, roll). One per section, like KEYS.
 export const POSES = {
-  studio: { x: 0, y: 0.06, dist: 0.46, rot: [4, -24, 0] },
+  studio: { x: 0, y: 0.12, dist: 0.33, rot: [3, -17, 0] },
   keys: [
-    { x: 0.27, y: -0.55, dist: 0.6, rot: [-14, -30, 13] },
+    { x: 0.42, y: -0.55, dist: 0.6, rot: [-14, -30, 13] },
     { x: 0.56, y: 0.36, dist: 0.62, rot: [16, -42, -14] },
     { x: 0.6, y: 0.34, dist: 0.6, rot: [-8, -66, 12] },
     { x: 0.58, y: 0.36, dist: 0.56, rot: [12, -28, -9] },
@@ -27,7 +28,7 @@ export const POSES = {
   // on a phone the words fill the width, so it hangs smaller, in the gaps between them
   narrow: [
     { x: 0.6, y: -0.46, dist: 0.85 },
-    { x: 0.52, y: 0.72, dist: 0.95 },
+    { x: 0.6, y: 0.76, dist: 1.15 },
     { x: 0.52, y: 0.7, dist: 0.9 },
     { x: 0.52, y: 0.72, dist: 0.9 },
     { x: 0.3, y: -0.5, dist: 0.8 },
@@ -35,6 +36,8 @@ export const POSES = {
 };
 const MID = new THREE.Vector3(0, 0.039, 0.012); // the body's middle, in the model's own coordinates
 const LUGS = [new THREE.Vector3(-0.0738, 0.0205, -0.001), new THREE.Vector3(0.0738, 0.0205, -0.001)];
+export const LENS = new THREE.Vector3(0.0049, 0.0338, 0.0535).sub(MID); // where the blades sit in the lens barrel, from the body's middle
+export const LENS_R = 0.0168;
 const STRAP = { points: 44, length: 0.74, width: 0.0115 };
 const SHADOW = 0.3; // half-width of the area the shadow map covers, metres
 
@@ -62,7 +65,7 @@ const LIGHTING = /* glsl */ `
   ${PROP_SHADOW_GLSL}
   uniform samplerCube uSky;
   uniform sampler2D uCaustic;
-  uniform float uUnder, uClarity, uStage, uSweep, uWet, uTime;
+  uniform float uLampOn, uUnder, uClarity, uStage, uSweep, uWet, uTime;
   uniform vec3 uKeyDir, uKeyCol, uFill;
 
   // a softbox: how much of it a surface facing d, this rough, picks up
@@ -78,9 +81,9 @@ const LIGHTING = /* glsl */ `
   vec3 studio(vec3 d, float rough) {
     vec3 c = vec3(0.045, 0.05, 0.058);
     float w = uSweep;
-    c += vec3(1.0, 0.96, 0.9) * 9.0 * box(d, normalize(vec3(-1.0 + 0.5 * w, 0.35, 0.45)), vec2(0.3, 1.0), rough);
+    c += vec3(1.0, 0.96, 0.9) * 6.5 * box(d, normalize(vec3(-1.0 + 0.5 * w, 0.35, 0.45)), vec2(0.3, 1.0), rough);
     c += vec3(0.9, 0.95, 1.0) * 5.0 * box(d, normalize(vec3(0.15 + 0.3 * w, 1.0, 0.12)), vec2(0.75, 0.3), rough);
-    c += vec3(1.0, 0.72, 0.45) * 9.0 * box(d, normalize(vec3(1.0, 0.1, -0.35)), vec2(0.1, 1.1), rough);
+    c += vec3(1.0, 0.72, 0.45) * 6.0 * box(d, normalize(vec3(1.0, 0.1, -0.35)), vec2(0.1, 1.1), rough);
     return c;
   }
   vec3 around(vec3 d, float rough) {
@@ -106,6 +109,7 @@ const LIGHTING = /* glsl */ `
     vec3 V = normalize(cameraPosition - w);
     float nv = clamp(abs(dot(n, V)), 0.02, 1.0);
     rough = clamp(rough * mix(1.0, 0.72, uWet), 0.07, 1.0);
+    if (uUnder > 0.5) alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.6, 0.1))), 0.45 * metal * (1.0 - uLampOn)); // brass goes grey in blue light
     vec3 F0 = mix(vec3(0.04), alb, metal);
     vec3 R = reflect(-V, n);
     vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
@@ -120,7 +124,7 @@ const LIGHTING = /* glsl */ `
       float nh = max(dot(n, H), 0.0), vh = max(dot(V, H), 0.0);
       float a = max(rough * rough, 0.012), a2 = a * a, k = (rough + 1.0) * (rough + 1.0) / 8.0;
       vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);
-      vec3 sp = F * min(ggx(nh, a2), 40.0) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+      vec3 sp = F * min(ggx(nh, a2), 14.0) / (4.0 * (nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
       float sh = propShadow(w + gn * 0.0012, 0.0016, 0.006);
       c += (alb * (1.0 - metal) * (1.0 - F) / 3.14159 + sp) * uKeyCol * nl * sh * caustics(w);
     }
@@ -194,7 +198,7 @@ export function createProp(shared, waterUniforms, spectrum, renderer) {
     uCaustic: spectrum.uniforms.uCaustic,
     uStage: { value: 0 },
     uSweep: { value: 0 },
-    uWet: { value: 0 },
+    uWet: { value: 0 }, uLampOn: { value: 0 },
     uKeyDir: { value: new THREE.Vector3(0, 1, 0) },
     uKeyCol: { value: new THREE.Color() },
     uFill: { value: new THREE.Color() },
@@ -261,6 +265,7 @@ export function createProp(shared, waterUniforms, spectrum, renderer) {
     return t;
   };
   const set = (k) => ({ col: tex(`${k}_diff`), nrm: tex(`${k}_nor_gl`), arm: tex(`${k}_arm`) });
+  const iris = createIris(LENS_R);
   const ready = new Promise((resolve, reject) => {
     manager.onLoad = resolve;
     manager.onError = (url) => reject(new Error(`could not load ${url}`));
@@ -280,8 +285,8 @@ export function createProp(shared, waterUniforms, spectrum, renderer) {
           // anti-reflection coating: what little comes back is violet, turning amber at the edge
           vec3 coat = mix(vec3(0.62, 0.42, 1.0), vec3(1.0, 0.62, 0.3), smoothstep(0.95, 0.55, nv));
           vec3 env = around(R, 0.03);
-          if (uUnder > 0.5) env = max(env - uFill * 0.25, 0.0) * mix(0.35, 1.5, smoothstep(-0.25, 0.75, R.y)); // brightest where it mirrors the surface
-          vec3 c = env * f * mix(mix(vec3(0.75, 0.85, 1.0), coat, mix(0.35, 1.0, uStage)) * mix(0.8, 1.7, uStage), vec3(1.0), pow(1.0 - nv, 3.0));
+          if (uUnder > 0.5) env = max(env - uFill * 0.25, 0.0) * mix(0.25, 0.85, smoothstep(-0.25, 0.75, R.y)); // brightest where it mirrors the surface
+          vec3 c = env * f * mix(mix(vec3(0.75, 0.85, 1.0), coat, mix(0.35, 0.8, uStage)) * mix(0.55, 0.7, uStage), vec3(1.0), pow(1.0 - nv, 3.0));
           vec3 H = normalize(V + uKeyDir);
           c += uKeyCol * f * min(ggx(max(dot(n, H), 0.0), 0.0004), 60.0) * 0.12 * step(0.0, dot(n, uKeyDir));
           gl_FragColor = vec4(c, f);
@@ -306,6 +311,9 @@ export function createProp(shared, waterUniforms, spectrum, renderer) {
         m.frustumCulled = false;
         rig.add(m);
       }
+      iris.mesh.position.copy(LENS).add(MID);
+      iris.mesh.renderOrder = 22; // behind the glass, in front of everything deeper in
+      rig.add(iris.mesh);
       strap = new THREE.Mesh(strapGeo, surface(u, maps.Camera_01_strap));
       strap.frustumCulled = false;
       strap.renderOrder = 21;
@@ -512,5 +520,6 @@ export function createProp(shared, waterUniforms, spectrum, renderer) {
       group.updateMatrixWorld(true);
     },
     drawShadow,
+    iris: iris.uniforms,
   };
 }

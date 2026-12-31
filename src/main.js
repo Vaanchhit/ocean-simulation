@@ -12,7 +12,6 @@ import { loadOptions, mountOptions, showOptionsPanel } from './options.js';
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
 const metres = (n) => Math.round(n).toLocaleString('en-US');
-const pad = (n) => String(n).padStart(2, '0');
 
 // A picture, or, until there is one, a frame of film nobody has developed yet.
 const frame = (image, alt, label, i = 0) =>
@@ -54,7 +53,7 @@ const SECTIONS = [
 // The section label carries the one structural fact: how deep you are.
 // Depth already orders the sections, so there is no "01, 02".
 const eyebrow = (i) =>
-  `<p class="eyebrow reveal"><i class="scale" aria-hidden="true"></i><span class="depth-mark">${metres(SECTIONS[i].depth)} m</span><span>${esc(SECTIONS[i].zone)}</span></p>`;
+  `<p class="eyebrow reveal"><span class="depth-mark">${metres(SECTIONS[i].depth)} m</span><span>${esc(SECTIONS[i].zone)}</span></p>`;
 const roles = (list) =>
   list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list.join('');
 const note = (text) => (text ? `<p class="note reveal">${esc(text)}</p>` : '');
@@ -64,15 +63,8 @@ function render() {
   document.getElementById('brand').textContent = c.name;
 
   document.getElementById('nav').innerHTML = SECTIONS.filter((s) => s.nav)
-    .map((s) => `<a href="#${s.id}">${esc(s.nav)}<sup>${metres(s.depth)}</sup></a>`)
+    .map((s) => `<a href="#${s.id}">${esc(s.nav)}</a>`)
     .join('');
-
-  document.getElementById('rail').innerHTML =
-    `<i class="rail-mark" id="rail-mark"></i>` +
-    SECTIONS.map(
-      (s, i) =>
-        `<a href="#${s.id}" style="top:${(i / (SECTIONS.length - 1)) * 100}%" title="${esc(s.zone)}"><span>${metres(s.depth)}</span></a>`,
-    ).join('');
 
   document.getElementById('app').innerHTML = `${defs}
     <section id="surface" class="hero">
@@ -121,7 +113,7 @@ function render() {
             .map(
               (it, i) => `
             <button type="button" class="filmcard reveal" style="--i:${i}" data-open="film" data-index="${i}" aria-label="Play ${esc(it.title)}">
-              <span class="strip"><span class="shot">${frame(it.image, it.title, 'Not in the can yet', i + 2)}</span></span>
+              <span class="strip"><span class="shot">${frame(it.image, it.title, 'Still to come', i + 2)}</span></span>
               <span class="filmmeta">
                 <b>${esc(it.title)}</b>
                 <span>${esc(it.role)}, ${esc(it.year)}</span>
@@ -144,8 +136,8 @@ function render() {
           <div class="compare reveal" id="compare" style="--split: 50%">
             <div class="neg">
               <div class="shot">
-                <div class="layer after">${frame(c.editing.after, 'After the grade', 'Graded', 2)}</div>
-                <div class="layer before">${frame(c.editing.before, 'Before the grade', 'Ungraded', 2)}</div>
+                <div class="layer after">${frame(c.editing.after, 'After the grade', 'After', 2)}</div>
+                <div class="layer before">${frame(c.editing.before, 'Before the grade', 'Before', 2)}</div>
                 <svg class="handle" viewBox="0 0 12 200" preserveAspectRatio="none" aria-hidden="true"><path d="M6 -2C4 30 8 52 6 84S4 142 7 166 5 190 6 202"/></svg>
                 <input type="range" min="0" max="100" value="50" aria-label="Compare before and after" />
               </div>
@@ -203,12 +195,9 @@ const $ = (id) => document.getElementById(id);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sections = [...document.querySelectorAll('main > section')];
 const navLinks = [...document.querySelectorAll('#nav a')];
-const railLinks = [...document.querySelectorAll('#rail a')];
-const railMark = $('rail-mark');
 const baseTitle = document.title;
 const audio = createAudio();
 const options = loadOptions();
-body.dataset.hud = options.hud;
 
 // Scroll position as a section number: 0 at the hero, 1 when Photography is
 // centred on screen, and so on. Works whatever height each section ends up.
@@ -243,8 +232,6 @@ function onScroll() {
   const active = Math.round(u);
   const id = `#${sections[active]?.id}`;
   navLinks.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === id));
-  railLinks.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === id));
-  railMark.style.top = `${(u / (sections.length - 1)) * 100}%`;
 }
 window.addEventListener('scroll', onScroll, { passive: true });
 window.addEventListener('resize', onScroll);
@@ -253,7 +240,7 @@ onScroll();
 // ---------- the drop ----------
 
 const loader = $('loader');
-const DROP_HOLDS = 3900; // ms the page stays put, so the splash is seen before the scroll takes over
+const DROP_HOLDS = 5200; // ms the page stays put, so the splash is seen before the scroll takes over
 let dived = false;
 let diveAt = 0;
 
@@ -286,21 +273,20 @@ if (!ocean || location.hash || window.scrollY > 10) {
   }
 } else {
   body.classList.add('loading', 'dropping');
-  // a roll of film: 36 frames, counted as the camera and the sea arrive
-  let loaded = 0;
-  let shownN = 0;
-  let isReady = false;
-  ocean.onLoad((f) => (loaded = Math.max(loaded, f)));
-  const count = () => {
-    const goal = isReady ? 36 : Math.min(35, Math.floor(loaded * 34));
-    if (shownN < goal) $('loader-n').textContent = String(++shownN);
-    if (shownN < 36) return setTimeout(count, isReady ? 16 : 40);
-    loader.classList.add('ready');
-    $('loader-line').textContent = 'Hold your breath';
-    if (early) setTimeout(() => dive(early.withSound), 700);
-  };
-  count();
-  ocean.ready.then(() => (isReady = true));
+  // the red pencil line under the words grows as the camera and the sea arrive
+  const line = $('loader-line');
+  ocean.onLoad((f) => line.style.setProperty('--loaded', Math.min(0.94, f).toFixed(3)));
+  // the splash is footage: wait for it, but never for long
+  const splash = reducedMotion ? null : Promise.race([ocean.loadSplash(), new Promise((r) => setTimeout(r, 6000))]);
+  Promise.all([ocean.ready, splash]).then(() => {
+    line.style.setProperty('--loaded', 1);
+    setTimeout(() => {
+      loader.classList.add('ready');
+      line.textContent = 'Hold your breath';
+      if (early) dive(early.withSound);
+      else ocean.click(); // the shutter fires once, to say it is ready
+    }, 450);
+  });
   $('dive').addEventListener('click', () => dive(false));
   $('dive-sound').addEventListener('click', () => dive(true));
 }
@@ -330,6 +316,7 @@ const plate = c.intro?.plunge
   : null;
 if (plate) document.body.insertBefore(plate, $('ocean').nextSibling);
 
+ocean?.on('shutter', () => audio.shutter?.());
 ocean?.on('splash', () => audio.plop?.());
 ocean?.on('impact', () => {
   audio.impact();
@@ -372,7 +359,7 @@ window.addEventListener('click', (e) => {
   ocean?.puffAt((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
 });
 
-if (ocean) mountWeather(document.getElementById('surface'), ocean, audio);
+if (ocean) mountWeather(document.querySelector('#surface .wrap'), ocean, audio);
 
 // ---------- options (for comparing against references) ----------
 
@@ -380,7 +367,6 @@ if (ocean && showOptionsPanel()) {
   mountOptions(options, {
     plate: !!plate,
     onChange(o) {
-      body.dataset.hud = o.hud;
       ocean.setOptions(o);
     },
     onReplay() {
@@ -652,66 +638,16 @@ window.addEventListener('pointerup', (e) => {
   else if (dy > 90) closeViewer();
 });
 
-// ---------- the gauges ----------
-
-// Sunlight falls to 1% by 200 m: the real edge of the sunlight zone.
-function sunlight(depth) {
-  const pct = 100 * Math.exp(-depth / 43.4);
-  if (pct >= 10) return `${Math.round(pct)}%`;
-  if (pct >= 0.1) return `${pct.toFixed(1)}%`;
-  return depth > 1000 ? 'None' : 'Trace';
-}
-const mmss = (s) => `${pad(Math.floor(s / 60))}:${pad(Math.floor(s % 60))}`;
-// timecode, at 24 frames a second
-const timecode = (s) => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(Math.floor(s % 60))}:${pad(Math.floor((s % 1) * 24))}`;
-
-const shown = {};
-const els = {};
-function set(id, text) {
-  if (shown[id] === text) return;
-  shown[id] = text;
-  (els[id] ||= $(id)).textContent = text;
-}
-const barShown = {};
-function bar(id, v) {
-  const k = Math.round(v * 200) / 200;
-  if (barShown[id] === k) return;
-  barShown[id] = k;
-  (els[id] ||= $(id)).style.transform = `scaleX(${k})`;
-}
+// ---------- every frame ----------
 
 let wasUnder = false;
-let heldSince = 0;
 function tick(now) {
   if (ocean) {
     const s = ocean.state;
-    set('depth', metres(s.depth));
-    set('zone', s.zone);
-    set('pressure', `${(1 + s.depth / 10).toFixed(s.depth < 100 ? 1 : 0)} atm`);
-    set('temp', `${Math.round(s.temp)} °C`);
-    set('light', sunlight(s.depth));
-
-    // holding your breath: from going under until you come back up
     if (s.under !== wasUnder) {
       wasUnder = s.under;
       body.classList.toggle('under', s.under);
-      if (s.under) heldSince = now;
     }
-    const held = s.under ? (now - heldSince) / 1000 : 0;
-    const airPct = Math.round(s.air * 100);
-    set('air', String(airPct));
-    set('imag', String(100 - airPct));
-    set('held', mmss(held));
-    bar('air-bar', s.air);
-    bar('imag-bar', s.imagination);
-    set('m-rec', s.under ? 'REC' : 'STBY');
-    set('m-tc', timecode(held));
-    set('m-depth', metres(s.depth));
-    set('m-temp', `${Math.round(s.temp)} °C`);
-    set('m-air', String(airPct).padStart(3, '0'));
-    set('m-imag', String(100 - airPct).padStart(3, '0'));
-    bar('m-air-bar', s.air);
-    bar('m-imag-bar', s.imagination);
 
     // the name sinks out of sight as you leave the surface, instead of sliding under the menu
     const gone = Math.max(0, 1 - Math.max(0, scrollY / innerHeight - 0.12) / 0.38).toFixed(2);

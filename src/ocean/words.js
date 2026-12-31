@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { UNDERWATER_GLSL } from './water.js';
 
 const H = 0.3; // metres tall
-const FONT = 'italic 400 96px "Fraunces", Georgia, serif';
+const FONT = 'italic 400 104px "EB Garamond", Georgia, serif';
 
 function bake(word) {
   const measure = document.createElement('canvas').getContext('2d');

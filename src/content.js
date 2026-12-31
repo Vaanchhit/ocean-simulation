@@ -23,11 +23,11 @@ export const content = {
     note: 'Up here everything is lit by the sun. So is every photograph.',
     intro: 'Portraits, places and quiet moments. Shot on location, in whatever light the day gives.',
     items: [
-      { title: 'Project title', place: 'Location', year: '2026', shape: 'tall', meta: 'Lens · Aperture · Shutter', image: '' },
-      { title: 'Project title', place: 'Location', year: '2026', shape: 'wide', meta: 'Lens · Aperture · Shutter', image: '' },
-      { title: 'Project title', place: 'Location', year: '2025', shape: 'tall', meta: 'Lens · Aperture · Shutter', image: '' },
-      { title: 'Project title', place: 'Location', year: '2025', shape: 'wide', meta: 'Lens · Aperture · Shutter', image: '' },
-      { title: 'Project title', place: 'Location', year: '2025', shape: 'tall', meta: 'Lens · Aperture · Shutter', image: '' },
+      { title: 'Project title', place: 'Location', year: '2026', shape: 'tall', image: '' },
+      { title: 'Project title', place: 'Location', year: '2026', shape: 'wide', image: '' },
+      { title: 'Project title', place: 'Location', year: '2025', shape: 'tall', image: '' },
+      { title: 'Project title', place: 'Location', year: '2025', shape: 'wide', image: '' },
+      { title: 'Project title', place: 'Location', year: '2025', shape: 'tall', image: '' },
     ],
   },
 
@@ -36,8 +36,8 @@ export const content = {
     note: 'The light thins out, and movement takes over.',
     intro: 'Short films, brand stories and music videos, from first treatment to final frame.',
     items: [
-      { title: 'Film title', role: 'Director · DP', runtime: '00:00', year: '2026', image: '', link: '' },
-      { title: 'Film title', role: 'Director · Editor', runtime: '00:00', year: '2025', image: '', link: '' },
+      { title: 'Film title', role: 'Director and cinematographer', runtime: '00:00', year: '2026', image: '', link: '' },
+      { title: 'Film title', role: 'Director and editor', runtime: '00:00', year: '2025', image: '', link: '' },
       { title: 'Film title', role: 'Cinematographer', runtime: '00:00', year: '2025', image: '', link: '' },
     ],
   },

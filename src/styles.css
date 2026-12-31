@@ -130,151 +130,11 @@ body.scrolled .top .brand {
   transition: color 0.3s, border-color 0.3s;
 }
 
-.top nav sup {
-  margin-left: 5px;
-  font-size: 9px;
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
-}
-
 .top nav a:hover,
 .top nav a.on {
   color: var(--ink);
   border-color: var(--line);
 }
-
-/* Depth rail: one tick per section, with a marker that sinks as you scroll */
-.rail {
-  position: fixed;
-  z-index: 10;
-  right: 26px;
-  top: 22vh;
-  bottom: 30vh;
-  width: 1px;
-  background: var(--line);
-}
-
-.rail a {
-  position: absolute;
-  right: -3px;
-  width: 7px;
-  height: 1px;
-  background: var(--ink-faint);
-  transition: background 0.4s, width 0.4s;
-}
-
-.rail a::before {
-  content: '';
-  position: absolute;
-  inset: -10px -8px -10px -44px; /* comfortable click target */
-}
-
-.rail a span {
-  position: absolute;
-  right: 14px;
-  top: -6px;
-  font-size: 9px;
-  line-height: 12px;
-  letter-spacing: 0.1em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-soft);
-  text-shadow: 0 0 6px rgba(4, 18, 28, 0.9), 0 0 2px rgba(4, 18, 28, 0.7);
-  transition: color 0.4s;
-}
-
-.rail a.on {
-  background: var(--ink);
-  width: 11px;
-}
-
-.rail a.on span,
-.rail a:hover span {
-  color: var(--ink);
-}
-
-.rail-mark {
-  position: absolute;
-  left: -3px;
-  width: 7px;
-  height: 7px;
-  margin-top: -3px;
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 0 12px rgba(160, 225, 240, 0.9);
-}
-
-/* Dive computer */
-.dive {
-  position: fixed;
-  z-index: 10;
-  right: 26px;
-  bottom: 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.dive-depth b {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 34px;
-  line-height: 1;
-}
-
-.dive-depth i {
-  font-style: normal;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  margin-left: 5px;
-  color: var(--ink-soft);
-}
-
-.dive-zone {
-  margin-top: 3px;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
-
-.dive dl {
-  margin: 10px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  display: grid;
-  gap: 2px;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  /* the readout only wakes up once you are under */
-  opacity: 0;
-  transform: translateY(6px);
-  transition: opacity 0.8s, transform 0.8s;
-}
-
-body.under .dive dl {
-  opacity: 1;
-  transform: none;
-}
-
-.dive dl div {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.dive dt {
-  color: var(--ink-faint);
-}
-
-.dive dd {
-  margin: 0;
-  min-width: 62px;
-  color: var(--ink-soft);
-}
-
 
 /* ---------- sections ---------- */
 
@@ -313,16 +173,6 @@ section {
   line-height: 1;
   color: var(--brass);
   font-variant-numeric: tabular-nums;
-}
-
-/* the distance scale off a lens barrel, set to how deep you are */
-.scale {
-  align-self: center;
-  width: 78px;
-  height: 14px;
-  background:
-    linear-gradient(var(--brass), var(--brass)) 100% 0 / 1.5px 14px no-repeat,
-    repeating-linear-gradient(90deg, rgba(244, 241, 234, 0.55) 0 1px, transparent 1px 7px) 0 100% / 100% 6px no-repeat;
 }
 
 h1,
@@ -461,6 +311,14 @@ h2 {
   align-items: flex-end;
   padding-bottom: 16vh;
   position: relative;
+}
+
+/* a short window: keep the whole surface on one screen */
+@media (max-height: 820px) and (min-width: 821px) {
+  .hero {
+    padding-top: 130px;
+    padding-bottom: 104px;
+  }
 }
 
 .cue {
@@ -989,7 +847,6 @@ footer {
   }
 }
 
-
 /* ---------- the drop ---------- */
 
 .loader {
@@ -1007,29 +864,6 @@ footer {
   display: grid;
   justify-items: center;
   gap: 18px;
-}
-
-/* the frame counter on top of a film camera */
-.loader-count {
-  position: absolute;
-  right: var(--gutter);
-  bottom: clamp(40px, 9vh, 96px);
-  margin: 0;
-  display: flex;
-  align-items: flex-start;
-  font-family: var(--serif);
-  font-variant-numeric: lining-nums tabular-nums;
-  line-height: 0.8;
-}
-.loader-count b {
-  font-weight: 400;
-  font-size: clamp(64px, 11vw, 170px);
-  letter-spacing: -0.04em;
-}
-.loader-count i {
-  margin-left: 0.4em;
-  font-size: 20px;
-  color: var(--brass);
 }
 
 .loader.gone {
@@ -1095,20 +929,12 @@ body.loading {
 
 /* during the drop, only the water is on screen */
 .top,
-.rail,
-.dive,
-.monitor,
-.frame-lines,
 .hero .wrap,
 .cue {
   transition: opacity 1.4s ease;
 }
 
 body.dropping .top,
-body.dropping .rail,
-body.dropping .dive,
-body.dropping .monitor,
-body.dropping .frame-lines,
 body.dropping .hero .wrap,
 body.dropping .cue {
   opacity: 0;
@@ -1142,10 +968,12 @@ body.dropping .cue {
 }
 
 .sound {
+  position: relative;
+  top: -1.5px; /* on the same line as the links beside it */
   padding: 6px 0;
   border: 0;
   font-size: 14px;
-  color: var(--ink-faint);
+  color: var(--ink-soft);
 }
 
 .sound[aria-pressed='true'],
@@ -1153,148 +981,12 @@ body.dropping .cue {
   color: var(--ink);
 }
 
-/* ---------- breath: air and imagination ---------- */
 
-.breath {
-  margin-top: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-  display: grid;
-  gap: 4px;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-
-.breath .meter,
-.breath .held {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.breath em,
-.monitor em {
-  font-style: normal;
-  color: var(--ink-soft);
-  min-width: 34px;
-  text-align: right;
-}
-
-.breath i,
-.m-meter i {
-  position: relative;
-  display: inline-block;
-  width: 62px;
-  height: 1px;
-  background: var(--line);
-}
-
-.breath i b,
-.m-meter i b {
-  position: absolute;
-  inset: 0;
-  background: var(--ink);
-  transform-origin: left;
-}
-
-body[data-hud='monitor'] .dive,
-body[data-hud='off'] .dive,
-body[data-hud='off'] .monitor {
-  display: none;
-}
-
-/* camera monitor: one line of readings along the bottom, like a cinema camera */
-.monitor {
-  position: fixed;
-  z-index: 10;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 34px 70px 22px var(--gutter);
-  background: linear-gradient(rgba(4, 12, 20, 0), rgba(4, 12, 20, 0.82) 58%);
-  pointer-events: none;
-  display: none;
-  align-items: center;
-  gap: clamp(14px, 2vw, 28px);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-body[data-hud='monitor'] .monitor {
-  display: flex;
-}
-
-.monitor b {
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-.rec i {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--ink-faint);
-  vertical-align: 1px;
-}
-
-body.under .rec i {
-  background: #d9534f;
-  animation: blink 1.2s steps(2, jump-none) infinite;
-}
-
-body.under .rec b {
-  color: var(--ink);
-}
 
 @keyframes blink {
   50% {
     opacity: 0.25;
   }
-}
-
-.m-spec {
-  margin-left: auto;
-}
-
-/* viewfinder corner marks around the frame */
-.frame-lines {
-  position: fixed;
-  inset: 14px;
-  z-index: 9;
-  pointer-events: none;
-  display: none;
-  --c: rgba(244, 241, 234, 0.35);
-  background:
-    linear-gradient(var(--c), var(--c)) top left / 18px 1px,
-    linear-gradient(var(--c), var(--c)) top left / 1px 18px,
-    linear-gradient(var(--c), var(--c)) top right / 18px 1px,
-    linear-gradient(var(--c), var(--c)) top right / 1px 18px,
-    linear-gradient(var(--c), var(--c)) bottom left / 18px 1px,
-    linear-gradient(var(--c), var(--c)) bottom left / 1px 18px,
-    linear-gradient(var(--c), var(--c)) bottom right / 18px 1px,
-    linear-gradient(var(--c), var(--c)) bottom right / 1px 18px;
-  background-repeat: no-repeat;
-}
-
-body[data-hud='monitor'] .frame-lines {
-  display: block;
-}
-
-body[data-hud='monitor'] .cue {
-  bottom: 60px;
-}
-
-body[data-hud='monitor'] footer {
-  margin-bottom: 44px;
 }
 
 /* under water the cursor becomes a small pocket of air */
@@ -1392,7 +1084,6 @@ body[data-hud='monitor'] footer {
 .options-replay {
   justify-self: start;
 }
-
 
 /* ---------- keyboard focus, skip link ---------- */
 
@@ -1725,134 +1416,60 @@ body:not(.dropping):not(.loading) #surface {
 /* a soft pool of shade behind words that sit on bright water */
 #app section:not(#surface) .eyebrow,
 #app section:not(#surface) h2,
+#about .email,
+#about .socials a,
 #app section:not(#surface) .note,
 #app section:not(#surface) .lede {
   text-shadow: 0 0 12px rgba(4, 22, 32, 0.8), 0 0 34px rgba(4, 22, 32, 0.6);
 }
-.rail span {
-  color: var(--ink-soft);
-  text-shadow: 0 0 6px rgba(10, 18, 28, 0.85), 0 0 14px rgba(10, 18, 28, 0.6);
-}
-.top nav sup {
-  font-size: 10px;
-  color: var(--ink-soft);
-}
 
-/* ---------- weather, at the surface only ---------- */
+/* ---------- the weather, in a sentence ---------- */
 
 .weather {
-  position: absolute;
-  right: calc(var(--gutter) + 6px);
-  bottom: 74px;
-  width: 252px;
-  font-size: 13px;
-  color: var(--ink);
-  text-shadow: 0 0 14px rgba(4, 14, 22, 0.7);
-  transition: opacity 1.4s ease;
+  margin: 30px 0 0;
+  text-shadow: 0 1px 18px rgba(2, 10, 18, 0.55);
 }
-body.dropping .weather {
-  opacity: 0;
-  pointer-events: none;
-}
-.weather-now {
-  margin: 0 0 6px;
-  font-family: var(--serif);
-  font-size: 21px;
-}
-.weather label {
-  display: grid;
-  grid-template-columns: 64px 1fr 40px;
-  align-items: center;
-  gap: 10px;
-  min-height: 30px;
-}
-.weather label > :last-child {
-  justify-self: end;
-}
-.weather input {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 28px;
-  margin: 0;
-  background: linear-gradient(var(--ink), var(--ink)) 0 50% / var(--v, 0%) 1px no-repeat,
-    linear-gradient(rgba(244, 241, 234, 0.4), rgba(244, 241, 234, 0.4)) 0 50% / 100% 1px no-repeat;
-  cursor: grab;
-}
-.weather input:active {
-  cursor: grabbing;
-}
-.weather input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-.weather input::-moz-range-thumb {
-  width: 13px;
-  height: 13px;
+.weather button {
+  margin: 0 0 0 0.22em;
+  padding: 0 0 9px;
   border: 0;
-  border-radius: 50%;
-  background: var(--ink);
-}
-#w-arrow {
-  position: relative;
-  width: 18px;
-  height: 18px;
-}
-#w-arrow::before {
-  content: '';
-  position: absolute;
-  left: 8.5px;
-  top: 1px;
-  width: 1px;
-  height: 16px;
-  background: var(--ink);
-}
-#w-arrow::after {
-  content: '';
-  position: absolute;
-  left: 5.5px;
-  top: 1px;
-  width: 6px;
-  height: 6px;
-  border: solid var(--ink);
-  border-width: 1px 0 0 1px;
-  transform: rotate(45deg);
+  font: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
 }
 
 /* ---------- small screens ---------- */
 
 @media (max-width: 820px) {
+  .weather {
+    margin-top: 96px; /* below the camera */
+  }
+  /* darker water behind the words: on a phone they sit on the brightest part of it */
+  #photography {
+    background: linear-gradient(rgba(3, 26, 38, 0), rgba(3, 26, 38, 0.58) 110px, rgba(3, 26, 38, 0.5) 400px, rgba(3, 26, 38, 0) 720px);
+  }
   .hero .lede {
     max-width: 13em; /* leaves the camera its own water */
   }
-  .loader-count {
-    top: 34px;
-    bottom: auto;
-  }
+
   .loader-actions {
     flex-direction: column;
     align-items: center;
     gap: 4px;
   }
-  .m-wide,
   .sound {
     display: none !important;
   }
-  .monitor {
-    padding: 30px 20px 16px;
-  }
-  .breath {
-    display: none;
-  }
+
   .top nav {
     gap: 16px;
     font-size: 13px;
   }
   .scrim {
-    background: linear-gradient(rgba(4, 18, 28, 0.42), rgba(4, 18, 28, 0.3));
+    background:
+      linear-gradient(rgba(4, 18, 28, 0.42), rgba(4, 18, 28, 0) 16%),
+      linear-gradient(0deg, rgba(4, 18, 28, 0.34), rgba(4, 18, 28, 0.24) 55%, rgba(4, 18, 28, 0) 78%);
   }
   section {
     padding-top: 16vh;
@@ -1866,49 +1483,23 @@ body.dropping .weather {
     grid-column: 1 / -1;
     margin-top: 0;
   }
-  .rail,
-  .dive dl {
-    display: none;
-  }
+
   .stills {
     -webkit-mask-image: none;
     mask-image: none;
   }
-  .dive {
-    right: 14px;
-    bottom: 14px;
-    padding: 8px 12px;
-    border: 1px solid var(--line);
-    border-radius: 3px;
-    background: rgba(6, 16, 26, 0.55);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-  }
-  .dive-depth b {
-    font-size: 24px;
-  }
-  .top nav sup {
-    display: none;
-  }
+
   .cue {
     display: none;
   }
   .hero {
-    padding-bottom: 178px;
+    padding-bottom: 72px;
   }
   .hero .eyebrow {
     color: var(--ink);
     text-shadow: 0 0 10px rgba(20, 24, 34, 0.75), 0 0 26px rgba(20, 24, 34, 0.6);
   }
-  .weather {
-    right: auto;
-    left: var(--gutter);
-    bottom: 64px;
-    width: min(280px, calc(100vw - var(--gutter) * 2));
-  }
-  .weather label:last-child {
-    display: none;
-  }
+
   footer {
     flex-direction: column;
     padding-right: 0;

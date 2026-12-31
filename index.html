@@ -20,16 +20,14 @@
     <a class="skip" href="#photography">Skip to the work</a>
     <canvas id="ocean" aria-hidden="true"></canvas>
     <div class="scrim" aria-hidden="true"></div>
-    <div class="frame-lines" aria-hidden="true"></div>
 
-    <!-- The camera hangs in the dark while the ocean loads; scrolling lets it go -->
+    <!-- The camera hangs in the dark while the ocean loads. Scrolling takes you into its lens: the shutter closes, and opens on the sea -->
     <div class="loader" id="loader">
-      <p class="loader-count" id="loader-count" aria-hidden="true"><b id="loader-n">0</b><i>36</i></p>
       <div class="loader-words">
-        <p class="loader-line" id="loader-line" role="status">Loading film</p>
+        <p class="loader-line" id="loader-line" role="status">One moment</p>
         <div class="loader-actions">
-          <button type="button" id="dive">Scroll to let go</button>
-          <button type="button" id="dive-sound">or let go with sound</button>
+          <button type="button" id="dive">Scroll to step inside</button>
+          <button type="button" id="dive-sound">or go in with sound</button>
         </div>
       </div>
     </div>
@@ -41,34 +39,6 @@
         <button type="button" class="sound" id="sound" aria-pressed="false">Sound off</button>
       </div>
     </header>
-
-    <!-- Dive gauge: a depth rail down the right edge, and a small dive-computer readout -->
-    <nav class="rail" id="rail" aria-label="Depth"></nav>
-    <aside class="dive" aria-hidden="true">
-      <span class="dive-depth"><b id="depth">0</b><i>m</i></span>
-      <span class="dive-zone" id="zone">Surface</span>
-      <dl>
-        <div><dt>Pressure</dt><dd id="pressure">1 atm</dd></div>
-        <div><dt>Water</dt><dd id="temp">24 °C</dd></div>
-        <div><dt>Sunlight</dt><dd id="light">100%</dd></div>
-      </dl>
-      <div class="breath">
-        <div class="meter"><span>Air</span><i><b id="air-bar"></b></i><em id="air">100</em></div>
-        <div class="meter"><span>Imagination</span><i><b id="imag-bar"></b></i><em id="imag">0</em></div>
-        <div class="held"><span>Breath held</span><em id="held">00:00</em></div>
-      </div>
-    </aside>
-
-    <!-- The same readings, laid out like a cinema camera's monitor -->
-    <div class="monitor" aria-hidden="true">
-      <span class="rec"><i></i><b id="m-rec">STBY</b></span>
-      <span id="m-tc">00:00:00:00</span>
-      <span><b id="m-depth">0</b> m</span>
-      <span class="m-wide" id="m-temp">24 °C</span>
-      <span class="m-meter">Air <i><b id="m-air-bar"></b></i><em id="m-air">100</em></span>
-      <span class="m-meter m-wide">Imagination <i><b id="m-imag-bar"></b></i><em id="m-imag">000</em></span>
-      <span class="m-spec m-wide">1/48 · ƒ2.8 · ISO 800</span>
-    </div>
 
     <main id="app"></main>
 

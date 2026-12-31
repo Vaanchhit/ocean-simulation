@@ -6,7 +6,6 @@ export const CHOICES = {
   grade: { label: 'Grade', values: { natural: 'Natural', film: 'Film print', bleach: 'Bleach bypass' }, initial: 'film' },
   lens: { label: 'Lens', values: { clean: 'Clean', vintage: 'Vintage' }, initial: 'clean' },
   drown: { label: 'Drowning', values: { subtle: 'Subtle', noticeable: 'Noticeable' }, initial: 'subtle' },
-  hud: { label: 'Meter', values: { monitor: 'Camera monitor', dive: 'Dive computer', off: 'Hidden' }, initial: 'monitor' },
   words: { label: 'Drifting words', values: { on: 'On', off: 'Off' }, initial: 'on' },
 };
 

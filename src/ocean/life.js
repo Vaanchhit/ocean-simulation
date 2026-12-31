@@ -48,7 +48,7 @@ const LAMP = /* glsl */ `
   vec3 lamp(vec3 world) {
     vec3 to = world - cameraPosition;
     float d = length(to);
-    float cone = smoothstep(0.5, 0.96, dot(to / d, uLampDir));
+    float cone = 0.1 * smoothstep(0.45, 0.95, dot(to / d, uLampDir)) + 0.95 * pow(smoothstep(0.76, 0.998, dot(to / d, uLampDir)), 1.5); // a pool of light, and a little spill
     return uLamp * cone / (1.0 + 0.07 * d * d);
   }
 `;
@@ -956,6 +956,7 @@ export function createLife(shared, light) {
   ];
   parts.forEach((p) => group.add(p.mesh));
   const fwd = new THREE.Vector3();
+  const lampAt = new THREE.Vector3();
   const noPointer = { x: 0, y: 0, active: false };
   return {
     group,
@@ -964,9 +965,10 @@ export function createLife(shared, light) {
     update(time, camera, camY, dt = 1 / 60, pointer = noPointer) {
       // the lamp comes on as the seabed nears
       const near = THREE.MathUtils.smoothstep(-camY, 140, 176);
-      uniforms.uLamp.value.setRGB(0.75, 0.9, 1.0).multiplyScalar(near * 0.95);
+      uniforms.uLamp.value.setRGB(1.0, 0.89, 0.76).multiplyScalar(near * 0.85);
       camera.getWorldDirection(fwd);
       uniforms.uLampDir.value.set(fwd.x, fwd.y - 0.42, fwd.z).normalize();
+      if (near > 0) uniforms.uLampDir.value.lerp(lampAt.copy(uniforms.uProp.value).sub(camera.position).normalize(), near).normalize(); // it finds the camera lying there
       // narrow screens see less sideways, so creatures gather toward the middle
       const fit = THREE.MathUtils.clamp(camera.aspect / 1.6, 0.35, 1);
       const ctx = { time, dt, camZ: camera.position.z, camera, fit, pointer };

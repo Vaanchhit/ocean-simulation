@@ -4,7 +4,7 @@
 const G = 9.81;
 
 export const DROP = {
-  hold: 0.24, // seconds the camera falls alone before you go after it
+  hold: 0.34, // seconds the camera falls alone before you go after it
   slow: 0.17, // how slowly time runs while the splash opens (1 = real time)
   height: 14, // metres above the sea where the fall begins
   plunge: 3.2, // how deep the impact carries you before the water stops you

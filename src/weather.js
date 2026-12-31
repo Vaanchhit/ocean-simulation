@@ -1,44 +1,31 @@
-// The weather, for whoever is at the surface. Two controls: how hard the wind
-// blows and where it comes from. They drive the wave physics itself; sky, rain,
-// foam, sound and the camera all follow from it. Below the waves none of it is
-// felt, which is rather the point of the site.
-const NAMES = [
-  [3, 'Light air'], [6, 'Light breeze'], [10, 'Gentle breeze'], [16, 'Moderate breeze'],
-  [21, 'Fresh breeze'], [27, 'Strong breeze'], [33, 'Near gale'], [99, 'Gale'],
+// The weather, for whoever is at the surface: one handwritten sentence about
+// the sea, and beside it the thing you can do to it. Each press builds the wind
+// a step further, then lets it drop. The waves, sky, rain, foam and sound all
+// follow. Below the surface none of it is felt, which is rather the point.
+const SKIES = [
+  { says: 'The sea is calm.', does: 'Stir it up', storm: 0 },
+  { says: 'A wind is getting up.', does: 'Harder', storm: 0.34 },
+  { says: 'It is turning rough.', does: 'Let it break', storm: 0.68 },
+  { says: 'Now it is a storm.', does: 'Calm it down', storm: 1 },
 ];
-const POINTS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
 export function mountWeather(host, ocean, audio) {
-  const el = document.createElement('div');
-  el.className = 'weather';
-  el.setAttribute('role', 'group');
-  el.setAttribute('aria-label', 'Weather at the surface');
-  el.innerHTML = `
-    <p class="weather-now" id="w-now"></p>
-    <label><span>Calm</span><input type="range" id="w-storm" min="0" max="100" value="0" aria-label="Sea state, from calm to storm"><span>Storm</span></label>
-    <label><span>Wind from</span><input type="range" id="w-dir" min="0" max="359" value="52" step="1" aria-label="Direction the wind blows from"><i id="w-arrow" aria-hidden="true"></i></label>`;
+  const el = document.createElement('p');
+  el.className = 'weather reveal in';
+  el.innerHTML = `<span role="status"></span> <button type="button"></button>`;
   host.appendChild(el);
-  const storm = el.querySelector('#w-storm');
-  const dir = el.querySelector('#w-dir');
-  const now = el.querySelector('#w-now');
-  const arrow = el.querySelector('#w-arrow');
+  const [says, does] = el.children;
+  let i = 0;
   const apply = () => {
-    const s = storm.value / 100;
-    const deg = Number(dir.value);
-    const knots = Math.round((4.2 + 14.8 * s) * 1.944);
-    const name = NAMES.find(([max]) => knots <= max)[1];
-    const from = POINTS[Math.round(deg / 45) % 8];
-    now.textContent = `${name}, ${knots} knots`;
-    storm.setAttribute('aria-valuetext', `${name}, ${knots} knots`);
-    dir.setAttribute('aria-valuetext', from);
-    // the camera looks east, into the sunrise, so east is up on the arrow
-    arrow.style.transform = `rotate(${deg + 90}deg)`;
-    storm.style.setProperty('--v', storm.value + '%');
-    dir.style.setProperty('--v', deg / 3.59 + '%');
-    ocean.setWeather({ storm: s, dir: (deg * Math.PI) / 180 });
-    audio.weather?.(s);
+    const w = SKIES[i];
+    says.textContent = w.says;
+    does.textContent = w.does;
+    ocean.setWeather({ storm: w.storm, dir: (52 * Math.PI) / 180 });
+    audio.weather?.(w.storm);
   };
-  storm.addEventListener('input', apply);
-  dir.addEventListener('input', apply);
+  does.addEventListener('click', () => {
+    i = (i + 1) % SKIES.length;
+    apply();
+  });
   apply();
 }

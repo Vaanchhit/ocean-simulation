@@ -86,12 +86,12 @@ export function createSplash() {
       return uniforms.uTime.value < until;
     },
     // power 1 = a small heavy thing dropped from a height
-    emit(c, t, power = 1, count = 1) {
+    emit(c, t, power = 1, count = 1, fine = false) {
       // The crown tears into fingers. Each finger is one thread of water that
       // breaks into beads: small quick ones at the tip, fat slow ones near the root.
       const fingers = Math.round(13 * count);
       const lean = rnd(0, 6.28); // it never goes in square, so one side is thrown further
-      for (let k = 0; k < fingers; k++) {
+      for (let k = 0; k < (fine ? 0 : fingers); k++) {
         const a = Math.random() * Math.PI * 2;
         const strong = (0.45 + 0.55 * Math.random() ** 1.6) * (1 + 0.35 * Math.cos(a - lean));
         const out = rnd(0.5, 1.5) * power * strong;
@@ -113,7 +113,7 @@ export function createSplash() {
         const o = rnd(0.2, 2.2) * power;
         put(c.x + Math.cos(a) * 0.1, c.y, c.z + Math.sin(a) * 0.1, t + rnd(0, 0.12), Math.cos(a) * o, rnd(0.6, 4.6) * power * Math.random() ** 0.5, Math.sin(a) * o, rnd(0.0014, 0.0042));
       }
-      for (let i = 0; i < 90 * count; i++) // the jet, as the hole closes
+      for (let i = 0; i < (fine ? 0 : 90 * count); i++) // the jet, as the hole closes
         put(c.x + rnd(-0.03, 0.03), c.y, c.z + rnd(-0.03, 0.03), t + rnd(0.12, 0.3), rnd(-0.2, 0.2), rnd(1.6, 4.6) * power, rnd(-0.2, 0.2), 0.002 + 0.016 * Math.random() ** 3);
       for (let i = 0; i < 46 * count; i++) // the mist that hangs
         put(c.x + rnd(-0.15, 0.15), c.y + rnd(0, 0.1), c.z + rnd(-0.15, 0.15), t + rnd(0, 0.15), rnd(-1.8, 1.8) * power, rnd(1.2, 5) * power, rnd(-1.8, 1.8) * power, -rnd(0.05, 0.16) * power);

@@ -14,7 +14,9 @@ import { createRipples } from './ripples.js';
 import { createSky } from './sky.js';
 import { createShafts } from './shafts.js';
 import { createRain } from './rain.js';
-import { createProp, POSES } from './prop.js';
+import { createProp, POSES, LENS, LENS_R } from './prop.js';
+import { IRIS_GLSL } from './iris.js';
+import { createPlate } from './plate.js';
 import { createSplash } from './splash.js';
 import { sample, KEYS } from './timeline.js';
 import { createLife } from './life.js';
@@ -43,15 +45,18 @@ export const LOOK = {
 
 // Choices you can flip in the options panel while comparing against references.
 export const LENSES = {
-  clean: { distort: 0.03, ca: 0.0016, soft: 0.25, halation: 0.25 },
+  clean: { distort: 0.03, ca: 0.001, soft: 0.12, halation: 0.2 },
   vintage: { distort: 0.075, ca: 0.0045, soft: 0.8, halation: 0.65 },
 };
 export const GRADES = {
   natural: { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], contrast: 1, sat: 1, tone: 0 },
-  film: { lift: [0.01, 0.007, 0.004], gamma: [0.97, 1, 1.04], gain: [1.03, 1, 0.95], contrast: 1.12, sat: 0.96, tone: 1 },
+  film: { lift: [0.01, 0.007, 0.004], gamma: [0.97, 1, 1.04], gain: [1.03, 1, 0.95], contrast: 1.16, sat: 0.97, tone: 1 },
   bleach: { lift: [0.004, 0.006, 0.008], gamma: [1, 1, 1], gain: [0.98, 1, 1.03], contrast: 1.2, sat: 0.6, tone: 0.4 },
 };
 export const DROWN = { subtle: 0.5, noticeable: 1 };
+
+// Going into the lens, in seconds: how long the push takes, when the blades snap shut, when they open on the sea.
+const SHUTTER = { push: 1.25, shut: 1.0, open: 1.3 };
 
 // ---------- the camera's own processing ----------
 
@@ -77,6 +82,9 @@ const FilmShader = {
     uGradeSat: { value: 1 },
     uShade: { value: new THREE.Vector3(1, 1, 1) },
     uLight: { value: new THREE.Vector3(1, 1, 1) },
+    uIris: { value: 2 }, // the shutter across the whole picture: 0 shut, above 1.3 gone
+    uIrisR: { value: 2 },
+    uSubject: { value: new THREE.Vector4(0, 0, 1, 0) }, // where the camera is on screen, its size, and how much to favour it
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -86,6 +94,9 @@ const FilmShader = {
     uniform sampler2D tDiffuse;
     uniform float uTime, uGrain, uVignette, uSat, uAspect, uDistort, uCA, uSoft, uFocusSlip, uClose, uHeart, uContrast, uGradeSat;
     uniform vec3 uTint, uLift, uGamma, uGain, uShade, uLight;
+    uniform float uIris, uIrisR;
+    uniform vec4 uSubject;
+    ${IRIS_GLSL}
     varying vec2 vUv;
     float hash(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -117,7 +128,7 @@ const FilmShader = {
       float edge = dot(q, q);
       vec3 c = fetch(vUv);
 
-      // softness: the lens corners, plus focus slipping as breath runs out
+      // softness: the lens corners, plus the moment of the hit
       float rad = (uSoft * edge * 1.2 + uFocusSlip) * 0.0035;
       if (rad > 0.0006) {
         vec3 acc = c;
@@ -127,6 +138,12 @@ const FilmShader = {
           acc += texture2D(tDiffuse, lens(vUv + o * vec2(1.0 / uAspect, 1.0), uDistort)).rgb;
         }
         c = acc / 7.0;
+      }
+
+      if (uIris < 1.3) {
+        vec2 ip = q * 2.0 / uIrisR;
+        vec4 blades = iris(ip, uIris, 2.0 * fwidth(vUv.y) / uIrisR);
+        c = mix(c, blades.rgb * 1.6, blades.a);
       }
 
       // the grade: lift, gamma, gain, contrast around mid grey, saturation, tint
@@ -140,6 +157,23 @@ const FilmShader = {
       // split toning: shadows lean one way and lights the other, a different pair at each depth
       l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c *= mix(uShade, uLight, smoothstep(0.015, 0.42, l));
+
+      // The colourist's "power window": the eye goes to the brightest, most
+      // contrasty, most coloured place, so give that to the subject and hold
+      // everything round it back. Soft enough never to be seen as a shape.
+      float win = exp(-dot(q - uSubject.xy, q - uSubject.xy) / (uSubject.z * uSubject.z));
+      l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.0 + uSubject.w * mix(-0.16, 0.12, win));
+      c *= 1.0 + uSubject.w * mix(-0.3, 0.14, win);
+
+      // highlights roll off instead of clipping: above a point they are pressed
+      // together, and lose a little colour as they go, like film
+      float hi = max(c.r, max(c.g, c.b));
+      float knee = 0.85;
+      if (hi > knee) {
+        float to = knee + (hi - knee) / (1.0 + 0.55 * (hi - knee));
+        c = mix(c * to / hi, vec3(to), 0.12 * smoothstep(knee, 4.0, hi));
+      }
 
       // vignette, closing in as air runs out; a faint pulse with the heartbeat
       vec2 vq = (vUv - 0.5) * vec2(1.0, 0.82);
@@ -250,7 +284,7 @@ const COMPOSITE = /* glsl */ `
     // The lens is focused on the camera in front of it, which also moves with
     // us: that stays sharp, and the distance behind it falls gently out of focus.
     float dist = far(suv, above);
-    float coc = uDof * smoothstep(uKeep, uKeep + 5.0, dist) * uRes.y * 0.0042;
+    float coc = uDof * smoothstep(uKeep, uKeep + 5.0, dist) * uRes.y * 0.0056;
     if (dist < uKeep) vel = vec2(0.0);
     vec3 col;
     if (length(vel * uRes) < 1.0 && coc < 0.6) {
@@ -303,9 +337,9 @@ const COMPOSITE = /* glsl */ `
       vec2 fz = (q + 0.2 * (w - 0.5) - vec2(0.0, t * 1.1)) * 0.27;
       float b = 0.0, amp = 0.5;
       for (int i = 0; i < 6; i++) { b += amp * vn(r); r = mat2(1.6, 1.2, -1.2, 1.6) * r + 3.7; amp *= 0.52; }
-      float fizz = texture2D(tLace, fz).r;
+      float fizz = 0.35 + 0.5 * vn(fz * 58.0 + w * 3.0) + 0.5 * vn(fz * 137.0); // bubbles too small to make out one by one
       float cover = smoothstep(1.02 - uAir * 1.15, 1.32 - uAir * 0.95, b + 0.12 * (fizz - 0.8) + 0.18 * uv.y);
-      float relief = 0.45 + 0.95 * smoothstep(0.25, 0.8, b) + 0.12 * (fizz - 0.8);
+      float relief = 0.4 + 1.0 * smoothstep(0.25, 0.85, b) + 0.3 * (fizz - 0.8);
       cover *= smoothstep(0.1, 0.48, uAir); // the last of it thins to nothing rather than breaking into scraps
       col = mix(col, uAirColor * relief * (0.55 + 0.75 * uv.y), cover * 0.96);
     }
@@ -507,6 +541,8 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
   scene.add(prop.group);
   const splash = createSplash();
   scene.add(splash.mesh);
+  const plate = createPlate(`${import.meta.env.BASE_URL}splash.bin`);
+  scene.add(plate.mesh);
   const life = createLife(shared, prop.uniforms);
   scene.add(life.group);
   const bubbles = createBubbles(shared);
@@ -539,6 +575,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     shafts.visible = under && shaftsOn;
     rain.visible = !under && rain.material.uniforms.uRain.value > 0.01;
     splash.mesh.visible = !under && splash.active;
+    plate.mesh.visible = !under && plate.playing;
     prop.group.visible = under === submerged;
     prop.place(camera, under);
     water.visible = true;
@@ -625,7 +662,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
   const listeners = {};
   const emit = (name, data) => (listeners[name] || []).forEach((fn) => fn(data));
   const options = { grade: 'film', lens: 'clean', drown: 'subtle', words: 'on' };
-  const drop = { stage: 'waiting', t: 0, w: 1, hit: false, skipping: false };
+  const drop = { stage: 'waiting', s: 0, t: 0, w: 1, hit: false, skipping: false };
   const pointer = { x: 0, y: 0, active: false };
   const speed = reducedMotion ? 0.35 : 1;
   const weather = { storm: 0, dir: 0.9 };
@@ -667,7 +704,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
   resize();
 
   function captureSky() {
-    for (const o of [water, snow, deep, life.group, bubbles.mesh, words.group, shafts, rain, prop.group, splash.mesh]) o.visible = false;
+    for (const o of [water, snow, deep, life.group, bubbles.mesh, words.group, shafts, rain, prop.group, splash.mesh, plate.mesh]) o.visible = false;
     sky.visible = true;
     sky.material.uniforms.uShowSun.value = 0; // the sun's reflection is computed separately
     cubeCamera.position.set(camera.position.x, Math.max(view.camY, 1), camera.position.z);
@@ -720,6 +757,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
   const qa = new THREE.Quaternion();
   const qb = new THREE.Quaternion();
   const keyA = new THREE.Vector3();
+  const hitAt = new THREE.Vector3(); // where the camera went in
   const LAMP_FROM = new THREE.Vector3(-0.62, 0.62, 0.48).normalize(); // a diver's lamp, held high and to the left
   const FLOOR = -182.4;
   let keep = 0.1;
@@ -746,7 +784,27 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     let floorY = -1;
     let size = 1;
 
-    if (drop.stage === 'waiting') {
+    if (drop.stage === 'shutter') {
+      // Into the lens. It turns to face us, we go in, the blades snap shut
+      // around us; when they open again we are above the sea.
+      stage = 1;
+      submerged = false;
+      snap = true;
+      held = 1;
+      const k = Math.min(1, drop.s / SHUTTER.push);
+      const near = (LENS_R / (tanHalf * Math.hypot(1, camera.aspect))) * 0.96; // here the blades fill the picture
+      const d = POSES.studio.dist * (1 + (1 - THREE.MathUtils.clamp(camera.aspect / 1.6, 0.3, 1)) * 0.75);
+      const e = k * k * (1.6 - 0.6 * k);
+      const dist = d * Math.pow(near / d, e);
+      const line = smoothstep(k, 0, 0.72);
+      aimQ.copy(shutterFrom).slerp(qa.identity(), line);
+      framed(POSES.studio, keyA);
+      tmp.copy(LENS).applyQuaternion(aimQ);
+      aimAt.set(-tmp.x, -tmp.y, 0).multiplyScalar(line);
+      aimAt.x += keyA.x * (1 - line);
+      aimAt.y += keyA.y * (1 - line);
+      aimAt.z = -dist - lerp(0, tmp.z, line);
+    } else if (drop.stage === 'waiting') {
       // hanging by its strap, turning a little, following the visitor's hand
       stage = 1;
       submerged = false;
@@ -758,7 +816,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
       aimQ.copy(prop.body.quaternion).slerp(qa, frames < 3 ? 1 : 1 - Math.exp(-rdt * 3));
     } else if (drop.stage === 'running' && !drop.hit) {
       // let go: it falls first, we go after it
-      stage = Math.max(0, 1 - drop.t / 0.55);
+      stage = 0;
       snap = true;
       const lead = 0.5 * 9.81 * (drop.t ** 2 - Math.max(0, drop.t - DROP.hold) ** 2);
       const propY = DROP.height - 0.02 - 0.5 * 9.81 * drop.t ** 2;
@@ -779,10 +837,12 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
           propHit = true;
           keyA.copy(aimAt).applyQuaternion(camera.quaternion).add(camera.position);
           keyA.y = spectrum.height(keyA.x, keyA.z, time);
-          splash.emit(keyA, time, 1.5, 3);
-          ripples.push(keyA.x, keyA.z, 0.3, -0.42);
-          foam = 0.34;
-          foamR = 0.5;
+          hitAt.copy(keyA);
+          if (!plate.ready) splash.emit(keyA, time, 1.5, 3); // only when the footage could not be had
+          plate.play(time);
+          ripples.push(keyA.x, keyA.z, 0.75, -0.42);
+          foam = 0.9;
+          foamR = 0.9;
           foamCenter.set(keyA.x, keyA.z);
           emit('splash');
         }
@@ -837,7 +897,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     prop.simulate(Math.min(rdt, 0.05), time, flow, held, floorY);
     life.prop.copy(prop.position);
     shafts.material.uniforms.uProp.value.copy(prop.position);
-    keep = stage > 0 ? 3 : prop.at.length() + 0.35;
+    keep = stage > 0 ? 3 : prop.at.length() + 0.7;
     if (drop.stage === 'running' && !drop.hit) keep = prop.at.length() + 0.6;
 
     // what lights it
@@ -845,7 +905,8 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     pu.uStage.value = stage;
     pu.uSweep.value = Math.sin(time * 0.27) * 0.6 + (pointer.active && stage > 0 ? pointer.x * 0.7 : 0);
     pu.uWet.value = submerged ? 1 : 0;
-    const lamp = smoothstep(u, 1.3, 2.7);
+    const lamp = 0.42 * smoothstep(u, 0.35, 0.95) + 0.58 * smoothstep(u, 1.3, 2.7); // a photographer's strobe: warm subject, cool water
+    pu.uLampOn.value = lamp;
     const dir = pu.uKeyDir.value;
     keyA.copy(LAMP_FROM);
     if (!submerged) {
@@ -864,6 +925,42 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     splash.uniforms.uTime.value = time;
     splash.uniforms.uLit.value.setRGB(1.25, 1.12, 1.08).multiplyScalar(1 - 0.5 * st);
     splash.uniforms.uDark.value.setRGB(0.16, 0.2, 0.27);
+  }
+
+  // The blades: a slow breath while it hangs, a click when asked, and the way in.
+  let blink = 9;
+  const shutterFrom = new THREE.Quaternion();
+  const snapAt = (x) => (x < 0 ? 1 : x < 0.06 ? 1 - x / 0.06 : x < 0.16 ? 0 : smoothstep(x, 0.16, 0.36)); // shut fast, open again
+  function moveShutter(rdt) {
+    blink += rdt;
+    let open = (0.6 + 0.05 * Math.sin(time * 0.6)) * snapAt(blink);
+    let across = 2;
+    if (drop.stage === 'shutter') {
+      const before = drop.s;
+      drop.s += rdt;
+      open = lerp(0.6, 0.72, smoothstep(drop.s, 0, 0.6)) * (1 - THREE.MathUtils.clamp((drop.s - SHUTTER.shut) / 0.07, 0, 1));
+      if (before < SHUTTER.shut && drop.s >= SHUTTER.shut) emit('shutter');
+      if (drop.s >= SHUTTER.open) {
+        Object.assign(drop, { stage: 'running', t: 0, w: 1, hit: false, skipping: false });
+        skyAge = 1e9;
+        exposure = KEYS[0].exposure;
+        hasPrev = false;
+      }
+    }
+    if (drop.s > 0) {
+      const x = drop.s - SHUTTER.open;
+      if (drop.stage === 'running') drop.s += rdt;
+      if (drop.stage !== 'shutter') across = x < 0.8 ? 1.32 * (1 - (1 - THREE.MathUtils.clamp(x / 0.8, 0, 1)) ** 2.4) : 2;
+      if (across >= 1.3 && drop.stage !== 'shutter') drop.s = 0;
+    }
+    prop.iris.uOpen.value = open;
+    film.uniforms.uIris.value = across;
+    film.uniforms.uIrisR.value = Math.hypot(1, camera.aspect) * 1.04;
+    const near = drop.stage === 'shutter' ? 0.003 : 0.05;
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
   }
 
   let paused = false; // dev only: stop drawing so frames can be timed in isolation
@@ -888,7 +985,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
       requestAnimationFrame(frame);
       return;
     }
-    const rdt = Math.min((now - last) / 1000, 0.1);
+    const rdt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.1); // a frame can be stamped earlier than the one before it
     last = now;
     govern(rdt);
     advance(rdt);
@@ -904,6 +1001,8 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     const dt = rdt * speed * ramp;
     time += dt;
 
+    moveShutter(rdt);
+
     // Scrolling moves you through the water; the deeper you are, the more it resists.
     u += (uTarget - u) * (1 - Math.exp((-rdt * 3.2) / (1 + 1.8 * drownNow)));
     const s = sample(u);
@@ -914,7 +1013,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     let roll = 0;
     let aerated = 0;
     let fallSpeed = 0;
-    if (drop.stage === 'waiting') {
+    if (drop.stage === 'waiting' || drop.stage === 'shutter') {
       const p = dropPose(0, KEYS[0]);
       camY = p.camY;
       pitch = p.pitch;
@@ -1030,6 +1129,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     wu.uSssColor.value.setRGB(...s.sss);
     wu.uFogDist.value = lerp(s.fog, 420, st * st);
     wu.uWindow.value = s.window;
+    wu.uNear.value = submerged && drop.stage === 'off' ? prop.at.length() + 0.2 : 0; // no trough comes between us and the camera
     wu.uClarity.value = lerp(lerp(s.clarity, 8, murk), 0.9, Math.min(1, aerated * 1.5));
     foam *= Math.exp(-rdt / 7);
     foamR = Math.min(7, foamR + rdt * 2.2 * foam);
@@ -1111,9 +1211,9 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     fu.uTint.value.set(...s.tint);
     fu.uSat.value = s.sat;
     fu.uDistort.value = lens.distort;
-    fu.uCA.value = lens.ca * (1 + drown * 1.5);
+    fu.uCA.value = lens.ca;
     fu.uSoft.value = lens.soft;
-    fu.uFocusSlip.value = drown * (0.5 + 0.5 * Math.sin(time * 0.35)) * 2.0 + aerated * 1.5;
+    fu.uFocusSlip.value = aerated * 1.2; // only the white water of the hit takes the focus away
     fu.uLift.value.set(...grade.lift);
     fu.uGamma.value.set(...grade.gamma);
     fu.uGain.value.set(...grade.gain);
@@ -1121,6 +1221,10 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     fu.uGradeSat.value = grade.sat;
     fu.uShade.value.set(...lerp3([1, 1, 1], s.shade, grade.tone));
     fu.uLight.value.set(...lerp3([1, 1, 1], s.light, grade.tone));
+    // the camera's place in the picture
+    tmp.copy(prop.at);
+    const sw = Math.max(-tmp.z, 0.1) * tanHalf * 2;
+    fu.uSubject.value.set(tmp.x / sw, tmp.y / sw, 0.36, stage > 0 || drop.stage !== 'off' ? 0 : 1);
     // a slow heartbeat, felt only in the deepest water
     const heartAmt = smoothstep(u, 2.4, 3.4) * drownAmt * (camY < 0 ? 1 : 0) * (reducedMotion ? 0 : 1);
     const beat = (time * 52) / 60;
@@ -1167,6 +1271,10 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     cu.tFine.value = spectrum.uniforms.uDisp.value[2];
     cu.tLace.value = spectrum.uniforms.uCaustic.value;
 
+    if (plate.playing) {
+      if (drop.stage !== 'running') plate.stop();
+      else plate.update(time, camera, hitAt, sunDir, 1 - 0.5 * st);
+    }
     composer.render(rdt);
     prevVP.copy(curVP);
     hasPrev = true;
@@ -1201,7 +1309,7 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
       requestAnimationFrame(frame);
     },
     setProgress(v) {
-      uTarget = v;
+      if (Number.isFinite(v)) uTarget = Math.max(0, v); // a page measured before it has a size gives nonsense
     },
     // cursor position in screen space (-1..1): fish keep away from it, and under water it trails air
     setPointer(x, y, active = true) {
@@ -1228,9 +1336,21 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
       bubbles.puff(rayPoint(x, y, 1.1, tmp), time, 9, 0.8);
       emit('puff', 9);
     },
+    // the splash footage, fetched while the loader is up
+    loadSplash() {
+      return plate.load();
+    },
     startDrop() {
+      plate.load();
       propHit = false;
-      Object.assign(drop, { stage: 'running', t: 0, w: 1, hit: false, skipping: false });
+      shutterFrom.copy(drop.stage === 'waiting' ? prop.body.quaternion : prop.pose(POSES.studio.rot, qa));
+      Object.assign(drop, { stage: 'shutter', s: 0, t: 0, w: 1, hit: false, skipping: false });
+    },
+    // the shutter fires once, where it hangs
+    click() {
+      if (drop.stage !== 'waiting') return;
+      blink = 0;
+      emit('shutter');
     },
     // jump to a moment in the drop (for checking it frame by frame)
     seekDrop(t) {
@@ -1238,14 +1358,14 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
       Object.assign(drop, { stage: 'running', t, w: 1, hit: false, skipping: false });
     },
     skipDrop(immediate = false) {
-      if (drop.stage === 'off') return;
+      if (drop.stage === 'off' || drop.stage === 'shutter') return;
       if (immediate || drop.stage === 'waiting') {
         drop.stage = 'off';
         emit('landed');
       } else drop.skipping = true;
     },
     get dropRunning() {
-      return drop.stage === 'running';
+      return drop.stage === 'running' || drop.stage === 'shutter';
     },
     // storm 0..1 (calm to gale); dir in radians, the way the wind blows
     setWeather(o, immediate = false) {
@@ -1283,6 +1403,6 @@ export function createOcean(canvas, { reducedMotion = false, ideas = [] } = {}) 
     get resolutionScale() {
       return scale;
     },
-    debug: { spectrum, ripples, prop, splash, shafts, rain, renderer, composer, bloom, film, oceanPass, cubeTarget, water, sky, deep, snow, life, bubbles, words, camera, view },
+    debug: { hitAt, plate, spectrum, ripples, prop, splash, shafts, rain, renderer, composer, bloom, film, oceanPass, cubeTarget, water, sky, deep, snow, life, bubbles, words, camera, view },
   };
 }

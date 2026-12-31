@@ -94,6 +94,7 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uSunDir, uSunColor, uWaterColor, uSssColor;
   uniform float uTime, uFogDist, uUnder, uWindow, uClarity, uHs, uFoamAmt, uStorm;
   uniform vec2 uWindDir;
+  uniform float uPolar, uShimmer, uNear;
   uniform float uFoam, uFoamRadius;
   uniform vec2 uFoamCenter;
   ${UNDERWATER_GLSL}
@@ -162,7 +163,7 @@ const fragmentShader = /* glsl */ `
     }
 
     if (uUnder > 0.5) {
-      if (dot(N, V) > 0.03) discard; // a trough dipping below the lens: look straight through it
+      if (dist < uNear || dot(N, V) > 0.03) discard; // a trough dipping below the lens: look straight through it
       vec3 Nd = -N, I = -V;
       float c = clamp(-dot(I, Nd), 0.0, 1.0);
       // ripples smaller than a pixel blur the edge of the window
@@ -173,13 +174,14 @@ const fragmentShader = /* glsl */ `
       vec3 Td = dot(T, T) > 0.0 ? T : vec3(I.x, 0.02, I.z);
       Td.y = max(abs(Td.y), 0.02);
       Td = normalize(Td);
-      vec3 through = textureLod(uSky, Td, 0.8).rgb * uWindow;
+      vec3 through = textureLod(uSky, Td, 3.2).rgb * uWindow; // the sky, blurred by metres of water
       // each ripple is a lens: light gathers into bright threads and leaves soft shade between
       float focus = texture2D(uCaustic, vBase / uPatch.z).r * 0.6 + texture2D(uCaustic, vBase.yx / uPatch.z * 0.43 + 0.2).r * 0.4;
       // on the steep wall of a crater the ripple pattern would smear into bars
       float steep = smoothstep(0.35, 1.1, length(slope));
       focus = mix(focus, 0.7, steep);
       foam *= 1.0 - 0.85 * steep;
+      focus = mix(0.75, focus, uShimmer);
       through *= 0.5 + 0.6 * focus;
       // light that crossed metres of water to reach the lens has lost its red
       vec3 tint = exp(-vec3(0.075, 0.018, 0.014) * min(dist, 30.0));
@@ -198,12 +200,23 @@ const fragmentShader = /* glsl */ `
     if (NV < 0.02) { N = normalize(N + V * (0.02 - NV)); NV = 0.02; } // faces turned away are hidden by the crest in front
     // Fresnel averaged over the roughness the pixel hides (Bruneton 2010)
     float F = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sigma)) / (1.0 + 22.7 * pow(sigma, 1.5));
+    // A polarising filter on the lens, as any photographer would use here: glare
+    // off water is polarised, so the filter removes most of it (nearly all at
+    // Brewster's angle, less toward the horizon) and shows the water itself.
+    float ci = clamp(NV, 0.03, 1.0), ct = sqrt(1.0 - (1.0 - ci * ci) / 1.777);
+    float rs = (ci - 1.333 * ct) / (ci + 1.333 * ct), rp = (1.333 * ci - ct) / (1.333 * ci + ct);
+    float filterOut = mix(1.0, clamp(2.0 * rp * rp / (rs * rs + rp * rp), 0.0, 1.0), uPolar);
+    F *= filterOut;
     vec3 R = reflect(-V, N);
     // light arriving from below the horizon has bounced off another wave: darker
     float low = smoothstep(-0.25, 0.02, R.y);
     R.y = abs(R.y) + 0.9 * sigma;
     R = normalize(R);
     vec3 refl = textureLod(uSky, R, clamp(log2(1.0 + sigma * 190.0), 0.0, 6.0)).rgb * mix(0.45, 1.0, low);
+
+    // inside the hole the camera punched, the far wall faces the near one, not the sky
+    float open = uFoam > 0.002 ? 1.0 - uFoam * smoothstep(0.2, 0.6, length(slope)) * smoothstep(1.7, 0.9, length(vBase - uFoamCenter)) : 1.0;
+    refl *= mix(0.12, 1.0, open);
 
     vec3 amb = textureLod(uSky, vec3(0.0, 1.0, 0.0), 7.0).rgb;
     // light that went in, scattered and came back: more of it through thin crests
@@ -222,6 +235,7 @@ const fragmentShader = /* glsl */ `
     float Fh = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0);
     float up = smoothstep(-0.02, 0.03, uSunDir.y);
     vec3 glit = uSunColor * (Fh * D / (4.0 * max(NV, 0.08) * pow(max(H.y, 0.1), 4.0)) * 0.06 * up);
+    glit *= mix(1.0, filterOut, 0.6) * open * open * open;
     col += glit / (1.0 + 0.07 * max(glit.r, max(glit.g, glit.b)));
 
     vec3 foamCol = amb * mix(1.05, 1.35, uStorm) + uSunColor * 0.05 * max(dot(N, uSunDir), 0.0);
@@ -278,6 +292,9 @@ export function createWater(spectrum, ripples, size) {
       uFogDist: { value: 9000 },
       uUnder: { value: 0 },
       uWindow: { value: 1 },
+      uPolar: { value: 0.8 }, // 0 = no filter, 1 = fully turned
+      uNear: { value: 0 },
+      uShimmer: { value: 0.35 }, // how much the surface sparkles, seen from below
       uClarity: { value: 28 },
       uFoam: { value: 0 },
       uFoamRadius: { value: 1 },

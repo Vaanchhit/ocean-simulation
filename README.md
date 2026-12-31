@@ -20,12 +20,22 @@ npm run build    # static site in dist/
   real wind spectrum summed on the GPU, not hand-placed. Wind and calm/storm ranges are
   in `src/ocean/scene.js` (search for "Weather eases"); the control is `src/weather.js`.
 - **The camera:** where it hangs at each depth is `POSES` in `src/ocean/prop.js` (`narrow`
-  is for phones and tablets). Its splash is `splash.js`. The model is "Camera 01" by
+  is for phones and tablets). Its splash is a fluid
+  simulation filmed along the drop (`public/splash.bin`, played by `plate.js`);
+  `splash.js` is a simpler live spray, used only if that file cannot load. The model is "Camera 01" by
   Rajil Jose Macatangay, Poly Haven, CC0, with the engraved names changed.
+- **The opening:** the lens blades are drawn in `src/ocean/iris.js`; the timing (go in,
+  snap shut, open on the sea) is `SHUTTER` in `src/ocean/scene.js`.
+- **The weather:** the sentences and how hard each one blows are in `src/weather.js`.
+- **Reflections:** `uPolar` in `src/ocean/water.js` is a polarising filter (0 to 1);
+  `uShimmer` is how much the surface sparkles seen from below.
+- **Focus:** `dof` in `timeline.js` blurs the distance; `uSubject` in `scene.js` holds back
+  everything round the camera so the eye goes to it.
 - **Colour grade:** `GRADES` in `src/ocean/scene.js`; each depth's shadow and light tints are
   `shade` and `light` in `src/ocean/timeline.js`.
-- **Lettering:** `src/type.css` (fonts, sizes, notes) and `src/type.js` (titles gain weight
-  with depth; the name ripples below the waterline). Fraunces and Reenie Beanie, both SIL
+- **Lettering:** `src/type.css` (fonts, sizes, notes) and `src/type.js` (titles add
+  light to the sea behind them; it tracks the waterline across the name and the camera's
+  lamp on the way down). Gilda Display and EB Garamond Italic, both SIL
   Open Font License, are in `src/fonts/`.
 - **Touch ripples:** `src/ocean/ripples.js`.
   Rain: `rain.js`. Light shafts: `shafts.js`.
